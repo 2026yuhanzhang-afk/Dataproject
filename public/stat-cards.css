@@ -1,0 +1,129 @@
+/* 通用统计卡：三部分固定结构——标题 / 数值 / 补充说明 */
+.stat-cards-host { margin-bottom: 6px; }
+.stat-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.stat-card {
+  --stat-tone: #2457b8;
+  --stat-soft: #eaf0ff;
+  position: relative;
+  overflow: hidden;
+  padding: 16px 16px 14px;
+  border: 1px solid #e2e9f2;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafd 100%);
+  box-shadow: 0 5px 16px rgba(20, 49, 88, .045);
+}
+.stat-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--stat-tone), transparent);
+  opacity: .9;
+}
+.stat-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.stat-card__title {
+  color: #68798f;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  line-height: 1.4;
+}
+.stat-card__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 9px;
+  background: var(--stat-soft);
+  color: var(--stat-tone);
+}
+.stat-card__icon svg { width: 18px; height: 18px; }
+.stat-card__value {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  min-height: 34px;
+  margin-top: 11px;
+  color: var(--stat-tone);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.7px;
+}
+.stat-card__value b,
+.stat-card__value strong {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+.stat-card__value em {
+  color: #8795a8;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: 0;
+  margin-left: 3px;
+}
+.stat-card__value .inv-amt-num {
+  color: var(--stat-tone) !important;
+  font-size: 30px !important;
+  font-weight: 700 !important;
+  letter-spacing: -.7px;
+}
+.stat-card__value .inv-amt-unit {
+  color: #8795a8 !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0;
+  margin-left: 3px;
+}
+.stat-card__note {
+  min-height: 18px;
+  margin-top: 7px;
+  color: #8a97a8;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.stat-card__note b { color: #5f7188; font-weight: 600; }
+.stat-card__note i {
+  margin: 0 3px;
+  color: #c0cad6;
+  font-style: normal;
+}
+.stat-card__note .inv-amt-num {
+  color: #5f7188 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0;
+}
+.stat-card__note .inv-amt-unit {
+  color: #8a97a8 !important;
+  font-size: 9.5px !important;
+  margin-left: 2px;
+}
+.stat-cards--fund { margin-bottom: 10px; }
+
+@media (max-width: 1100px) {
+  .stat-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .stat-cards { gap: 10px; }
+  .stat-card { padding: 15px 15px 13px; }
+}
+@media (max-width: 620px) {
+  .stat-cards { grid-template-columns: 1fr; }
+}

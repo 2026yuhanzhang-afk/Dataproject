@@ -1,0 +1,61 @@
+name: aivestor
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: oa
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 deploy/bs/.env 中设置 POSTGRES_PASSWORD}
+      TZ: Asia/Shanghai
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    volumes:
+      - ./volumes/pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d oa"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [aivestor]
+
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/bs/Dockerfile
+    image: aivestor/app:bs
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/oa
+      PORT: "3000"
+      SESSION_DAYS: ${SESSION_DAYS:-30}
+      AIVESTOR_EDITION: bs
+      TRUST_PROXY: "1"
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      TZ: Asia/Shanghai
+    volumes:
+      - ./volumes/data:/app/data
+      - ./volumes/uploads:/app/uploads
+      - ./volumes/backups:/app/backups
+      - ./volumes/logs:/app/logs
+    expose:
+      - "3000"
+    networks: [aivestor]
+
+  web:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    networks: [aivestor]
+
+networks:
+  aivestor:

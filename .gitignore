@@ -1,0 +1,42 @@
+# 依赖与运行时（体积大、可重新安装）
+node_modules/
+.toolchain/
+.buildtools/
+.pgdata/
+data/
+uploads/
+backups/
+logs/
+run/
+*.log
+
+# 构建、安装包与截图产物
+dist/
+build-tmp/
+截图/
+mobile/build/
+mobile/aivestor.keystore
+installer/server/payload/app/
+installer/server/iexpress/payload.zip
+*.exe
+*.apk
+*.idsig
+*.zip
+
+# 本地配置与密钥
+.env
+.env.*
+!.env.example
+
+# 临时/恢复文件
+tmp-*
+.DS_Store
+server.corrupt.js
+server.recovered*.js
+server.restored.js
+aivestor-ly-clean-*
+
+# B/S 部署运行期数据与证书
+deploy/bs/volumes/
+deploy/bs/certs/
+deploy/bs/.env

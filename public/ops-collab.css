@@ -1,0 +1,117 @@
+/* ================================================================ 运营协同 */
+.ops-collab-page .collab-logo {
+  background: linear-gradient(145deg, #7c5cff, #4f36b8);
+  box-shadow: 0 6px 14px rgba(79, 54, 184, .22);
+}
+.ops-left-head-main { flex: 1; min-width: 0; }
+.ops-head-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.ops-head-title-row b { font-size: 14px; white-space: nowrap; flex-shrink: 0; }
+.ops-new-inline {
+  flex-shrink: 0; height: 25px; padding: 0 7px; border: 0; border-radius: 6px;
+  background: linear-gradient(145deg, #1f7ee0, #155fb8); color: #fff; font-family: inherit;
+  font-size: 10.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 5px 12px rgba(21, 95, 184, .18);
+}
+.ops-new-inline:hover { filter: brightness(1.05); }
+.collab-new-icon {
+  flex: 0 0 auto; width: 26px; height: 26px; padding: 0; display: grid; place-items: center;
+  border: 1px solid #d6e5fa; border-radius: 7px; background: #eff6ff; color: #2477e8;
+  cursor: pointer; line-height: 0; transition: background .16s, border-color .16s, color .16s, box-shadow .16s;
+}
+.collab-new-icon .collab-new-glyph { width: 18px; height: 18px; display: block; }
+.collab-new-icon:hover { background: #2f7cf6; border-color: #2f7cf6; color: #fff; box-shadow: 0 4px 10px rgba(47, 124, 246, .22); }
+.collab-new-icon:focus-visible { outline: 2px solid rgba(47, 124, 246, .35); outline-offset: 2px; }
+.ops-collab-page .collab-chat-title { flex: 1; min-width: 0; }
+.ops-chat-title-main { min-width: 0; }
+.ops-chat-title-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.ops-chat-title-row h2 { min-width: 0; max-width: 360px; }
+.ops-head-archive {
+  width: 25px !important; height: 25px !important; flex: 0 0 25px !important;
+  padding: 0; border-radius: 7px; color: #7a879a;
+}
+.ops-head-archive svg { width: 15px !important; height: 15px !important; }
+.ops-head-archive:hover { color: #5b46d6; background: #f0edff; border-color: #d8d0ff; }
+.ops-head-people {
+  display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 3px 7px;
+  border: 1px solid #e1e7f0; border-radius: 8px; background: #fff; color: #5b6b82;
+  font-family: inherit; cursor: pointer; white-space: nowrap;
+}
+.ops-head-people:hover { border-color: #b9d7fb; color: #1769c2; background: #f5f9ff; }
+.ops-head-people > span { font-size: 10.5px; color: #7e8ca0; }
+.ops-head-people > span b { margin-left: 3px; font-size: 11px; color: #35435a; font-weight: 600; }
+.ops-head-avatars { display: flex; align-items: center; padding-left: 2px; }
+.ops-head-avatars i {
+  width: 20px; height: 20px; margin-left: -5px; border-radius: 50%; border: 1.5px solid #fff;
+  display: grid; place-items: center; overflow: hidden; color: #fff; font-style: normal;
+  font-size: 9px; font-weight: 600; background: #9aa6b8; position: relative;
+}
+.ops-head-avatars i:first-child { margin-left: 0; }
+.ops-head-avatars.agent i { border-radius: 6px; }
+.ops-head-avatars i.ghost { color: #b2bdcb; background: #f2f5f9; }
+.ops-proj .collab-proj-top { gap: 6px; }
+@media (min-width: 1181px) {
+  .ops-head-title-row b { font-size: 15px; }
+  .ops-new-inline { height: 29px; padding: 0 10px; font-size: 11.5px; }
+  .collab-new-icon { width: 29px; height: 29px; }
+  .collab-new-icon .collab-new-glyph { width: 20px; height: 20px; }
+}
+@media (max-width: 1180px) {
+  .ops-head-people { height: 28px; padding: 3px 5px; gap: 3px; }
+  .ops-head-people > span { display: inline; font-size: 9.5px; }
+  .ops-head-people > span b { display: none; }
+  .ops-head-avatars i { width: 18px; height: 18px; margin-left: -5px; font-size: 8px; }
+  .collab-head-acts { gap: 4px; }
+  .ops-collab-page #opsResBtn { display: none; }
+}
+.ops-archive-btn {
+  width: 24px; height: 24px; padding: 0; border-radius: 6px; flex-shrink: 0;
+  display: inline-grid; place-items: center; color: #8b98ab; background: #f5f7fb;
+}
+.ops-archive-btn:hover { color: #5b46d6; background: #f0edff; }
+.ops-archive-btn svg { width: 15px; height: 15px; }
+.ops-proj-meta {
+  display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 3px;
+  font-size: 10px; color: #8b98ab; line-height: 1.5;
+}
+.ops-status-pill {
+  font-style: normal; font-size: 9.5px; border-radius: 5px; padding: 1px 5px;
+  color: #1769c2; background: #e7f1ff; flex-shrink: 0;
+}
+.ops-status-pill.archived { color: #6b7788; background: #edf0f4; }
+.collab-pipe.active { color: #1769c2; background: #e7f1ff; }
+.collab-pipe.archived { color: #6b7788; background: #edf0f4; }
+.ops-archived-bar {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 18px; border-top: 1px solid #eff2f7; background: #f7f9fc;
+  font-size: 12px; color: #6b7788;
+}
+.ops-archived-bar button {
+  border: 1px solid #d8dfe9; background: #fff; color: #35435a; border-radius: 8px;
+  padding: 6px 11px; font-size: 11.5px; cursor: pointer; font-family: inherit;
+}
+.ops-archived-bar button:hover { border-color: #b9d7fb; color: #1769c2; background: #f5f9ff; }
+.ops-person-pick {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 8px;
+  max-height: 220px; overflow-y: auto; padding-right: 2px;
+}
+.ops-person-option {
+  display: flex; align-items: center; gap: 7px; border: 1px solid #e9eef6; border-radius: 9px;
+  padding: 7px 8px; cursor: pointer; background: #fff; min-width: 0;
+}
+.ops-person-option:hover { border-color: #c9dcf4; background: #f6faff; }
+.ops-person-option input { margin: 0; accent-color: #1769c2; flex-shrink: 0; }
+.ops-person-option i {
+  width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center;
+  color: #fff; font-style: normal; font-size: 11px; font-weight: 600; flex-shrink: 0;
+}
+.ops-person-option div { min-width: 0; }
+.ops-person-option b { display: block; font-size: 12px; color: #26334a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ops-person-option small { display: block; font-size: 9.5px; color: #8b98ab; margin-top: 1px; }
+.ops-form-hint { font-size: 10.5px; color: #8b98ab; line-height: 1.6; margin: 4px 0 0; }
+.ops-member-section-title { font-size: 12px; color: #26334a; font-weight: 600; margin: 14px 0 5px; }
+.ops-member-section-title span { font-weight: 400; color: #9aa6b8; font-size: 10px; margin-left: 5px; }
+.ops-empty-inline { font-size: 10.5px; color: #a4afc0; padding: 8px 2px; }
+.ops-invite-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+@media (max-width: 680px) {
+  .ops-person-pick { grid-template-columns: 1fr; }
+}

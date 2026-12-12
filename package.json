@@ -1,0 +1,37 @@
+{
+  "name": "oa-selfhost-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "红鸟启航 OA 自有服务端（Node + PostgreSQL，无平台依赖）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:init": "node scripts/init-db.js",
+    "meeting:install-local": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/tencent-meeting/install-local.ps1",
+    "meeting:install-bridge": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/tencent-meeting/install-local-bridge.ps1",
+    "meeting:package": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/tencent-meeting/build-packages.ps1"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "docx-preview": "^0.4.1",
+    "dotenv": "^16.4.5",
+    "exceljs": "^4.4.0",
+    "express": "^4.21.2",
+    "gcoord": "^1.0.8",
+    "imapflow": "^2.12.2",
+    "katex": "^0.16.22",
+    "mailparser": "^3.15.0",
+    "marked": "^16.4.2",
+    "multer": "^1.4.5-lts.1",
+    "nodemailer": "^10.6.1",
+    "postgres": "^3.4.5",
+    "pptx-preview": "^1.0.7",
+    "qcc-agent-cli": "^1.0.11",
+    "qrcode": "^1.5.4",
+    "xlsx": "^0.18.5"
+  }
+}

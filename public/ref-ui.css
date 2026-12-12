@@ -1,0 +1,336 @@
+/* 全局引用菜单 + 个人助理浮窗 / 手机抽屉 的统一样式
+ * ------------------------------------------------------------------
+ * 层级约定（与现有系统对齐）：
+ *   模态 .modal-mask        60
+ *   助理悬浮球              1490
+ *   助理浮窗                1500   ← 高于所有 modal，所以弹窗不会挡住助理
+ *   助理浮窗（固定最上层）     2300
+ *   上下文菜单 .kb-ctx-menu  2401
+ *   引用菜单 / toast         2600   ← 菜单永远在助理之上
+ *   全屏预览                 99999
+ * ------------------------------------------------------------------ */
+
+/* ---------------- 引用菜单 ---------------- */
+
+.ref-menu {
+  position: fixed;
+  z-index: 2600;
+  min-width: 208px;
+  max-width: 320px;
+  padding: 5px;
+  border: 1px solid #e2e8f2;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 14px 38px rgba(18, 34, 62, .18), 0 2px 8px rgba(18, 34, 62, .06);
+  font-size: 12.5px;
+  color: #25364d;
+  animation: refMenuIn .12s ease-out;
+}
+@keyframes refMenuIn {
+  from { opacity: 0; transform: translateY(-4px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ref-menu { animation: none; }
+}
+
+.ref-menu-head {
+  padding: 5px 9px 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #34496b;
+  letter-spacing: .2px;
+}
+
+.ref-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.ref-menu-item:hover,
+.ref-menu-item:focus-visible {
+  background: #eef4ff;
+  outline: none;
+}
+.ref-menu-plain { padding-left: 9px; }
+
+/* 菜单项小图标：与「引用 X」文案同一行，弱化存在感，只用来看出这是引用动作 */
+.ref-menu-ico {
+  flex: 0 0 auto;
+  width: 16px;
+  color: #7d8ca3;
+  font-size: 12px;
+  text-align: center;
+}
+.ref-menu-item:hover .ref-menu-ico { color: #2f6fed; }
+
+.ref-menu-kind {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #eef3fb;
+  color: #4a6fa5;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ref-menu-item:hover .ref-menu-kind { background: #dfeaff; color: #2f6fed; }
+
+.ref-menu-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ref-menu-label em {
+  margin-left: 6px;
+  color: #94a2b8;
+  font-size: 11px;
+  font-style: normal;
+}
+.ref-menu-item:hover .ref-menu-label em { color: #6b88b5; }
+.ref-menu-go {
+  flex: 0 0 auto;
+  color: #2f6fed;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0;
+  transition: opacity .12s;
+}
+.ref-menu-item:hover .ref-menu-go { opacity: 1; }
+
+.ref-menu-sep {
+  height: 1px;
+  margin: 4px 7px;
+  background: #eef1f6;
+}
+
+/* ---------------- 助理浮窗（PC） ---------------- */
+
+.asst-float {
+  position: fixed;
+  z-index: 1500;
+  display: flex;
+  font-size: 12.5px;
+  color: #25364d;
+}
+.asst-float.is-pinned { z-index: 2300; }
+.asst-float.is-dragging { cursor: grabbing; }
+.asst-float.is-dragging .asst-float-panel { box-shadow: 0 22px 60px rgba(16, 32, 58, .28); }
+
+.asst-float[data-mode="float"]:not([data-open="1"]) { display: none; }
+
+.asst-float-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #e3eaf4;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 18px 48px rgba(16, 32, 58, .18), 0 2px 10px rgba(16, 32, 58, .06);
+  overflow: hidden;
+  transition: opacity .16s ease;
+}
+
+/* 贴边收起：面板淡出但仍占位，只留一条窄边可展开 */
+.asst-float.is-collapsed .asst-float-panel {
+  opacity: 0;
+  pointer-events: none;
+}
+.asst-float.is-collapsed[data-edge="none"] .asst-float-panel { opacity: 1; pointer-events: auto; }
+
+.asst-float-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid #eef1f6;
+  background: linear-gradient(180deg, #fbfcfe, #f6f9fd);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.asst-float.is-dragging .asst-float-bar { cursor: grabbing; }
+.asst-float-bar b {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #25364d;
+  white-space: nowrap;
+}
+.asst-float-grip {
+  color: #b6c2d4;
+  font-size: 13px;
+  letter-spacing: -1px;
+}
+.asst-float-sp { flex: 1 1 auto; }
+
+.asst-float-badge {
+  flex: 0 0 auto;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #2f6fed;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+}
+
+.asst-float-btn {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #77869c;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.asst-float-btn:hover { background: #e9f0fb; color: #2f6fed; }
+.asst-float-btn.is-on { background: #e6efff; color: #2f6fed; }
+
+.asst-float-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+
+/* 收起后的窄边：贴着浮窗停靠的那一侧 */
+.asst-float-rail {
+  position: absolute;
+  top: 50%;
+  display: none;
+  width: 30px;
+  height: 74px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(160deg, #3d7cf0, #245bd0);
+  color: #fff;
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(36, 91, 208, .32);
+  transform: translateY(-50%);
+}
+.asst-float.is-collapsed[data-edge="right"] .asst-float-rail { display: block; right: 0; border-radius: 11px 0 0 11px; }
+.asst-float.is-collapsed[data-edge="left"] .asst-float-rail { display: block; left: 0; border-radius: 0 11px 11px 0; }
+.asst-float-rail:hover { filter: brightness(1.08); }
+
+/* ---------------- 手机抽屉 ---------------- */
+
+.asst-float[data-mode="sheet"] {
+  left: auto !important;
+  top: 0 !important;
+  right: 0;
+  bottom: 0;
+  width: min(86vw, 420px) !important;
+  height: 100% !important;
+  transform: translateX(102%);
+  transition: transform .24s cubic-bezier(.32, .72, 0, 1);
+  will-change: transform;
+}
+.asst-float[data-mode="sheet"][data-open="1"] { transform: translateX(0); }
+.asst-float[data-mode="sheet"] .asst-float-panel {
+  border-radius: 14px 0 0 14px;
+  border-right: 0;
+  height: 100%;
+}
+.asst-float[data-mode="sheet"] .asst-float-rail { display: none !important; }
+.asst-float[data-mode="sheet"] .asst-float-grip { display: none; }
+.asst-float[data-mode="sheet"] .asst-float-bar { cursor: default; height: 46px; padding-left: 12px; }
+.asst-float[data-mode="sheet"] .asst-float-bar b { font-size: 13.5px; }
+.asst-float[data-mode="sheet"] .asst-float-btn { width: 30px; height: 30px; font-size: 14px; }
+.asst-float[data-mode="sheet"] .asst-float-body { padding-bottom: env(safe-area-inset-bottom, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .asst-float[data-mode="sheet"] { transition: none; }
+}
+
+/* ---------------- 悬浮球：浮窗关掉后的入口 ---------------- */
+
+.asst-ball {
+  position: fixed;
+  right: 20px;
+  bottom: 22px;
+  z-index: 1490;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #3d7cf0, #245bd0);
+  color: #fff;
+  font-size: 18px;
+  line-height: 44px;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(36, 91, 208, .34);
+  transition: transform .16s ease, box-shadow .16s ease;
+}
+.asst-ball:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgba(36, 91, 208, .42); }
+.asst-ball.is-hidden { display: none; }
+.asst-ball-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 17px;
+}
+
+/* 长按引用：非文本容器上禁用系统长按菜单，避免和我们的菜单抢；
+   文档正文/输入区不在此列，保留系统「拷贝」以便选字。 */
+[data-ref-kind],
+tr[data-id],
+.stat-card,
+[data-ref-table] thead th {
+  -webkit-touch-callout: none;
+}
+
+/* 审批附件预览：助理栏已拆掉，第三列 340px 不再需要，改成两列并收窄弹窗 */
+.appr-detail-modal.preview-open .appr-detail-shell {
+  grid-template-columns: 210px minmax(0, 1fr) !important;
+  grid-template-areas: "files preview" !important;
+}
+@media (min-width: 981px) {
+  .modal-mask .modal.appr-detail-modal.preview-open {
+    width: min(1080px, calc(100vw - 36px));
+    max-width: 1080px;
+  }
+}
+
+/* 内嵌助理拆掉后，原本留 340px 给对话窗的页面改成单列 */
+.mail-workspace.is-full { grid-template-columns: minmax(0, 1fr) !important; }
+@media (min-width: 981px) {
+  .mail-workspace.is-full { max-width: 1220px; }
+}
+
+/* 小屏下菜单更紧凑，避免超出可视区 */
+@media (max-width: 900px) {
+  .ref-menu { min-width: 190px; max-width: 78vw; font-size: 13px; }
+  .ref-menu-item { padding: 9px 10px; }
+  .asst-ball { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+}

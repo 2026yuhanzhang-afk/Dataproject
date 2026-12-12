@@ -1,0 +1,49 @@
+/* 标准文件列表：项目协同资源池与个人助理云文档共用 */
+.file-std-list { display: flex; flex-direction: column; min-width: 0; }
+.file-std-row {
+  display: flex; align-items: center; gap: 6px; padding: 4px 3px; border-radius: 5px;
+  position: relative; min-width: 0; cursor: pointer;
+}
+.file-std-row:hover { background: #f7f9fc; }
+.file-std-row, .file-std-row * { cursor: pointer; user-select: none; }
+.file-std-ico {
+  width: var(--file-std-icon-size, 12px); height: var(--file-std-icon-size, 12px);
+  flex: 0 0 var(--file-std-icon-size, 12px); border-radius: 3px; display: grid; place-items: center;
+  font-size: 5.5px; font-weight: 800; line-height: 1; letter-spacing: 0;
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif; overflow: hidden;
+}
+.file-std-ico.docs-ico { background: none; border-radius: 0; font-size: 0; }
+.file-std-ico .doc-ico-svg { width: 100%; height: 100%; flex-basis: 100%; display: block; vertical-align: top; }
+.file-std-ico.file-word { color: #2b579a; background: #e8effa; }
+.file-std-ico.file-ppt { color: #d24726; background: #fbece8; }
+.file-std-ico.file-excel { color: #217346; background: #e8f5ec; }
+.file-std-ico.file-word, .file-std-ico.file-ppt, .file-std-ico.file-excel { font-size: 7px; font-weight: 800; }
+.file-std-ico.file-pdf { color: #c53030; background: #fdecec; font-size: 5px; letter-spacing: .1px; }
+.file-std-ico.file-md { color: #111; background: #ececec; font-size: 6.8px; font-weight: 800; }
+.file-std-ico.file-image { color: #7c3aed; background: #f3efff; }
+.file-std-ico.file-video { color: #6b4fd8; background: #f1edff; }
+.file-std-ico.file-audio { color: #b0671d; background: #fff3e4; }
+.file-std-ico.file-video svg, .file-std-ico.file-audio svg { width: 100%; height: 100%; display: block; }
+.file-std-ico.file-text { color: #5b6b80; background: #eef2f7; font-size: 5px; }
+.file-std-ico.file-other { color: #52657e; background: #eef2f7; }
+.file-std-main { flex: 1 1 0%; min-width: 0; }
+.file-std-main b {
+  display: block; font-size: var(--file-std-name-size, 10px); color: #35435a; line-height: 1.3;
+  font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.file-std-main small {
+  display: block; font-size: var(--file-std-meta-size, 9px); color: #9aa6b8; margin-top: 1px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25;
+}
+.file-std-actions { display: flex; flex-direction: row; gap: var(--file-std-action-gap, 1px); flex: 0 0 auto; align-items: center; }
+.file-std-btn {
+  border: 0; background: transparent; color: #7d8794; border-radius: 0; width: var(--file-std-btn-size, 18px);
+  height: var(--file-std-btn-size, 18px); padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  gap: 0; cursor: pointer; font-family: inherit; white-space: nowrap;
+}
+.file-std-btn:hover { background: transparent; color: #4f5b6b; }
+.file-std-btn.view, .file-std-btn.quote, .file-std-btn.more { background: transparent; color: #7d8794; }
+.file-std-btn.quote:hover, .file-std-btn.more:hover { background: transparent; color: #4f5b6b; }
+.file-std-btn.danger:hover { background: transparent; color: #b23a3a; }
+.file-std-btn svg { width: var(--file-std-btn-icon, 13px); height: var(--file-std-btn-icon, 13px); display: block; }
+.file-std-empty { padding: 18px 8px; text-align: center; color: #9aa6b8; font-size: 11px; line-height: 1.7; }
