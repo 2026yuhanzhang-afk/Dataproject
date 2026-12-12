@@ -739,11 +739,25 @@ function menuItems() {
     // 乔云业务系统：经营与知识入口（public/qy-page.js）
     {
       type: 'group', label: '经营', icon: '¥', items: [
+        { key: 'qy-dashboard', label: '经营总览', icon: '▦' },
+        { key: 'qy-contracts', label: '合同台账', icon: '▤', show: roleIn('finance', 'management', 'pm', 'sales', 'super_admin') },
+        { key: 'qy-pnl', label: '项目损益', icon: '¥', show: roleIn('finance', 'management', 'super_admin') },
+        { key: 'qy-regions', label: '区域经营', icon: '◫', show: roleIn('finance', 'management', 'super_admin') },
         { key: 'qy-chat', label: '对话登记', icon: '✎' },
         { key: 'qy-confirm', label: '确认中心', icon: '☑' },
-        { key: 'qy-dashboard', label: '经营看板', icon: '▦' },
-        { key: 'qy-ledger', label: '经营台账', icon: '▤' },
-        { key: 'qy-knowledge', label: '知识卡', icon: '◩' },
+      ],
+    },
+    {
+      type: 'group', label: '交付', icon: '▥', items: [
+        { key: 'qy-projects', label: '交付项目', icon: '▥' },
+        { key: 'companies', label: '客户管理', icon: '▣', show: canPerm('company.view') },
+        { key: 'collab-project', label: '项目群', icon: '◈', show: canPerm('collab_project.view') },
+      ],
+    },
+    {
+      type: 'group', label: '人效', icon: '☺', items: [
+        { key: 'qy-mandays', label: '人天分布', icon: '◷' },
+        { key: 'qy-performance', label: '业绩达成', icon: '◎', show: roleIn('management', 'super_admin') },
       ],
     },
     {
@@ -766,7 +780,7 @@ function menuItems() {
     },
     {
       type: 'group', label: '团队', icon: '◫', navKey: 'nav.team', layout: 'rows', items: [
-        { key: 'collab-project', label: '项目协同', icon: '◈', navRow: 1, show: canPerm('collab_project.view') },
+        { key: 'collab-project', label: '项目群', icon: '◈', navRow: 1, show: QY_HIDE_INVEST ? false : canPerm('collab_project.view') },
         { key: 'collab-fund', label: '基金协同', icon: '◎', navRow: 1, show: !QY_HIDE_INVEST && canPerm('collab_fund.view') },
         { key: 'collab-ops', label: '运营协同', icon: '◇', navRow: 2, show: canPerm('collab_ops.view') },
         { key: 'collab-poll', label: '投票中心', icon: '◍', navRow: 2, show: canPerm('poll.view') },
@@ -775,14 +789,20 @@ function menuItems() {
       ],
     },
     {
-      type: 'group', label: '管线', icon: '▥', navKey: 'nav.pipeline', items: [
+      // 基线“管线”组为投资语义（项目管理/公司管理/基金/投资人），新系统由“交付”组替代
+      type: 'group', label: '管线', icon: '▥', navKey: 'nav.pipeline', hidden: QY_HIDE_INVEST, items: [
         { key: 'projects', label: '项目管理', icon: '▥', show: canPerm('project.view') },
         { key: 'companies', label: '公司管理', icon: '▣', show: canPerm('company.view') },
         { key: 'fund-management', label: '基金管理', icon: '▤', show: !QY_HIDE_INVEST && canPerm('fund.view') },
         { key: 'investor-management', label: '投资人管理', icon: '◉', show: !QY_HIDE_INVEST && canPerm('investor.view') },
       ],
     },
-    { type: 'item', key: 'knowledge', label: '知识', icon: '◩', navKey: 'nav.knowledge', show: canPerm('kb.view') },
+    {
+      type: 'group', label: '知识', icon: '◩', navKey: 'nav.knowledge', items: [
+        { key: 'knowledge', label: '知识库', icon: '◩', show: canPerm('kb.view') },
+        { key: 'qy-knowledge', label: '知识卡', icon: '✧' },
+      ],
+    },
     { type: 'group', label: '流程', icon: '◎', navKey: 'nav.process', items: oaMenuItems() },
     {
       type: 'group', label: '智能', icon: 'AI', navKey: 'nav.intelligent', items: [
@@ -1477,6 +1497,7 @@ function renderPage() {
     'qy-chat': (r) => window.renderQyPage(r, 'qy-chat'), 'qy-confirm': (r) => window.renderQyPage(r, 'qy-confirm'),
     'qy-dashboard': (r) => window.renderQyPage(r, 'qy-dashboard'), 'qy-ledger': (r) => window.renderQyPage(r, 'qy-ledger'),
     'qy-knowledge': (r) => window.renderQyPage(r, 'qy-knowledge'),
+    ...Object.fromEntries(['qy-contracts', 'qy-projects', 'qy-pnl', 'qy-regions', 'qy-mandays', 'qy-performance'].map((k) => [k, (r) => window.renderQyPage(r, k)])),
   };
   (pages[state.page] || pageHome)(root);
 }
@@ -20724,6 +20745,7 @@ const HASH_NAV_PAGES = new Set([
   'ai-tokens', 'ai-config',
   'mobile-discover', 'mobile-person', 'mobile-team', 'mobile-pipeline', 'mobile-process',
   'qy-chat', 'qy-confirm', 'qy-dashboard', 'qy-ledger', 'qy-knowledge',
+  'qy-contracts', 'qy-projects', 'qy-pnl', 'qy-regions', 'qy-mandays', 'qy-performance',
 ]);
 
 if (!window.__aivestorHashNav) {

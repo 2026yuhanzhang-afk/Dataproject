@@ -23,9 +23,9 @@ before(async () => {
 });
 after(async () => { await sql?.end(); });
 
-test('基线 122 张表 + 新增 11 张 = 133（含 schema_migrations）', async () => {
+test('基线 122 张表 + 新增 15 张 = 137（含 schema_migrations）', async () => {
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'`;
-  assert.equal(n, 133);
+  assert.equal(n, 137);
 });
 
 test('迁移幂等，篡改已执行迁移被识别', async () => {
@@ -154,26 +154,29 @@ test('对话意图：一句话抽出客户、合同、金额、日期、期次',
 });
 
 test('看板：按角色可见、数字可下钻、口径一致、快照幂等', async () => {
-  await sql`INSERT INTO cost_entries (project_id, amount, entry_date) VALUES (${ids.projectId}, 400000, '2026-11-30')`;
+  const y = new Date().getFullYear();
+  await sql`UPDATE contracts SET ledger_years = ARRAY[${y}]::int[], paid_imported = 100000, receivable_amount = 50000, pending_amount = 20000 WHERE id = ${ids.contractId}`;
+  await sql`INSERT INTO project_financials (year, project_id, revenue, cost, man_days, priced) VALUES (${y}, ${ids.projectId}, 800000, 320000, 120.5, true)`;
   const finCards = await dashboard(sql, finance);
   const codes = finCards.map((c) => c.code);
-  assert.deepEqual(codes, ['receipts_ytd', 'receivable_open', 'projects_active', 'project_margin']);
+  assert.deepEqual(codes, ['revenue_year', 'gross_rate_year', 'contract_amount', 'paid_total', 'receivable_now', 'pending_amount', 'man_days_year', 'overdue_projects', 'projects_active']);
   const consCards = await dashboard(sql, consultant);
-  assert.deepEqual(consCards.map((c) => c.code), ['projects_active'], '财务类指标对顾问不可见');
-  await assert.rejects(metricDetail(sql, consultant, 'receipts_ytd'), /无权/);
+  assert.deepEqual(consCards.map((c) => c.code), ['man_days_year', 'overdue_projects', 'projects_active'], '财务类指标对顾问不可见');
+  await assert.rejects(metricDetail(sql, consultant, 'revenue_year'), /无权/);
 
-  const receivable = finCards.find((c) => c.code === 'receivable_open');
-  assert.equal(receivable.value, 1000000 + 500000 - 300000);
-  const det = await metricDetail(sql, finance, 'receivable_open');
-  const sum = det.rows.reduce((s, r) => s + Number(r['未回款']), 0);
-  assert.equal(sum, receivable.value, '明细合计 = 卡片数字');
-  const margin = finCards.find((c) => c.code === 'project_margin');
-  assert.equal(margin.value, 60);
+  const v = (code) => finCards.find((c) => c.code === code).value;
+  assert.equal(v('revenue_year'), 800000);
+  assert.equal(v('gross_rate_year'), 60);
+  assert.equal(v('contract_amount'), 1000000, '只统计当年台账内合同');
+  assert.equal(v('paid_total'), 100000 + 300000, '导入时已回款 + 系统登记回款');
+  const det = await metricDetail(sql, finance, 'paid_total');
+  assert.equal(det.rows.reduce((s, r) => s + Number(r['已回款合计']), 0), v('paid_total'), '明细合计 = 卡片数字');
 
-  assert.equal(await snapshotMetrics(sql), 4);
-  assert.equal(await snapshotMetrics(sql), 4);
-  const [{ n }] = await sql`SELECT count(*)::int AS n FROM metric_snapshots`;
-  assert.equal(n, 4);
+  const n = (await sql`SELECT count(*)::int AS n FROM metric_defs WHERE enabled`)[0].n;
+  assert.equal(await snapshotMetrics(sql), n);
+  assert.equal(await snapshotMetrics(sql), n);
+  const [{ c }] = await sql`SELECT count(*)::int AS c FROM metric_snapshots`;
+  assert.equal(c, n);
 });
 
 test('看板指标 SQL 在只读事务中执行，写语句被拒绝', async () => {

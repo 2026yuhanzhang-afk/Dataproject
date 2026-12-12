@@ -227,7 +227,7 @@
 
   /* ---------------- 经营看板 ---------------- */
   async function pageDashboard(root) {
-    root.innerHTML = head('经营看板');
+    root.innerHTML = head('经营总览');
     const body = document.createElement('div');
     body.className = 'page-body';
     root.appendChild(body);
@@ -351,7 +351,186 @@
     m.q('.qy-act[data-kind="share"]').addEventListener('click', () => save(true));
   }
 
-  const PAGES = { 'qy-chat': pageChat, 'qy-confirm': pageConfirm, 'qy-dashboard': pageDashboard, 'qy-ledger': pageLedger, 'qy-knowledge': pageKnowledge };
+  /* ---------------- 工作台口径页面：合同台账 / 交付项目 / 项目损益 / 区域经营 / 人天分布 / 业绩达成 ---------------- */
+  const wan = (v) => (v == null || v === '' ? '—' : (Number(v) / 10000).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const pct = (v) => (v == null || v === '' ? '—' : `${Number(v).toFixed(1)}%`);
+  const nd = (v) => (v == null || v === '' ? '—' : Number(v).toLocaleString('zh-CN', { maximumFractionDigits: 1 }));
+  const OVERDUE = { 已超期: 'danger', 有超期风险: 'warn', 健康: 'ok' };
+
+  async function yearBar(root, st, onChange) {
+    const years = await call('/qy/years').catch(() => []);
+    if (!st.year) st.year = years[0] || new Date().getFullYear();
+    const bar = document.createElement('div');
+    bar.className = 'qy-tabs';
+    bar.innerHTML = years.map((y) => `<button class="qy-tab ${Number(y) === Number(st.year) ? 'on' : ''}" data-y="${y}">${y} 年</button>`).join('');
+    bar.querySelectorAll('.qy-tab').forEach((b) => b.addEventListener('click', () => { st.year = Number(b.dataset.y); onChange(); }));
+    return bar;
+  }
+
+  function summaryRow(items) {
+    return `<div class="qy-metrics qy-mini">${items.map(([t, v, u]) => `<div class="card qy-metric"><div class="qy-metric-title">${esc(t)}</div><div class="qy-metric-value">${v}<small>${esc(u || '')}</small></div></div>`).join('')}</div>`;
+  }
+
+  function filterBox(rows, keys, render) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `<div class="qy-filter"><input placeholder="请输入" /></div><div class="qy-filter-body"></div>`;
+    const body = wrap.querySelector('.qy-filter-body');
+    const draw = (q) => { body.innerHTML = render(q ? rows.filter((r) => keys.some((k) => String(r[k] || '').includes(q))) : rows); };
+    wrap.querySelector('input').addEventListener('input', (e) => draw(e.target.value.trim()));
+    draw('');
+    return wrap;
+  }
+
+  async function pageContracts(root) {
+    const st = pageContracts.st || (pageContracts.st = {});
+    root.innerHTML = head('合同台账');
+    const body = document.createElement('div');
+    body.className = 'page-body';
+    root.appendChild(body);
+    const draw = async () => {
+      body.innerHTML = '';
+      body.appendChild(await yearBar(root, st, draw));
+      const rows = await call(`/qy/contracts?year=${st.year}`);
+      const sum = (k) => rows.reduce((a, r) => a + Number(r[k] || 0), 0);
+      body.insertAdjacentHTML('beforeend', summaryRow([['合同额', wan(sum('amount')), '万元'], ['已回款', wan(sum('received')), '万元'], ['可回款', wan(sum('receivable')), '万元'], ['待回款', wan(sum('pending')), '万元'], ['合同数', rows.length, '份']]));
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.appendChild(filterBox(rows, ['contract_no', 'company_name', 'project_name', 'contract_owner', 'pm_name'], (list) => table([
+        { key: 'contract_no', label: '合同编号' }, { key: 'company_name', label: '客户' }, { key: 'project_name', label: '项目' },
+        { key: 'contract_owner', label: '合同负责人' }, { key: 'pm_name', label: 'PM' }, { key: 'region', label: '区域' }, { key: 'contract_type', label: '类型' },
+        { key: 'amount', label: '合同额(万)', fmt: (v) => wan(v) }, { key: 'received', label: '已回款(万)', fmt: (v) => wan(v) },
+        { key: 'receivable', label: '可回款(万)', fmt: (v) => wan(v) }, { key: 'pending', label: '待回款(万)', fmt: (v) => wan(v) },
+        { key: 'has_po', label: 'PO', fmt: (v) => (v == null ? '—' : v ? '有' : '无') }, { key: 'status', label: '状态' },
+      ], list)));
+      body.appendChild(card);
+    };
+    await draw();
+  }
+
+  async function pageProjects(root) {
+    root.innerHTML = head('交付项目');
+    const body = document.createElement('div');
+    body.className = 'page-body';
+    root.appendChild(body);
+    const rows = await call('/qy/projects');
+    const active = rows.filter((r) => r.stage !== '已结项');
+    body.innerHTML = summaryRow([['进行中', active.length, '个'], ['已超期', active.filter((r) => r.overdue_status === '已超期').length, '个'],
+      ['有超期风险', active.filter((r) => r.overdue_status === '有超期风险').length, '个'], ['已结项', rows.length - active.length, '个']]);
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.appendChild(filterBox(rows, ['project_code', 'name', 'company_name', 'pm', 'members', 'region'], (list) => table([
+      { key: 'project_code', label: '项目编号' }, { key: 'name', label: '项目' }, { key: 'company_name', label: '客户' }, { key: 'pm', label: 'PM' },
+      { key: 'region', label: '区域' }, { key: 'stage', label: '阶段' },
+      { key: 'plan_man_days', label: '计划人天', fmt: (v) => nd(v) }, { key: 'actual_man_days', label: '实际人天', fmt: (v) => nd(v) },
+      { key: 'progress', label: '人天进度', fmt: (v) => `<span class="qy-bar"><i style="width:${Math.min(100, Number(v) || 0)}%"></i></span>${esc(v ?? 0)}%` },
+      { key: 'planned_end', label: '计划结束', fmt: (v) => day(v) },
+      { key: 'overdue_status', label: '预警', fmt: (v, r) => (v ? `<span class="tag qy-${OVERDUE[v] || 'mute'}" title="${esc(r.overdue_reason || '')}">${esc(v)}</span>` : '—') },
+      { key: 'members', label: '成员' },
+    ], list)));
+    body.appendChild(card);
+  }
+
+  async function pagePnl(root) {
+    const st = pagePnl.st || (pagePnl.st = {});
+    root.innerHTML = head('项目损益');
+    const body = document.createElement('div');
+    body.className = 'page-body';
+    root.appendChild(body);
+    const draw = async () => {
+      body.innerHTML = '';
+      body.appendChild(await yearBar(root, st, draw));
+      const d = await call(`/qy/pnl?year=${st.year}`);
+      const k = d.summary?.kpis || {};
+      const t = d.summary?.targets || {};
+      body.insertAdjacentHTML('beforeend', summaryRow([
+        ['确认收入', wan(k.revenue), `万元 · 目标 ${t.revenuePass ?? '—'}/${t.revenueStretch ?? '—'} 万`], ['毛利率（已核算）', pct(k.grossRate), ''],
+        ['净利率', pct(k.netRate), t.netRate ? `目标 ${t.netRate}%` : ''], ['费用', wan(k.expense), '万元'], ['交付人天', nd(k.manDays), '人天'],
+      ]));
+      if (d.summary?.caveats?.length) body.insertAdjacentHTML('beforeend', `<div class="qy-def">${d.summary.caveats.map(esc).join('；')}</div>`);
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.appendChild(filterBox(d.rows, ['project_code', 'name', 'pm_name', 'company_name', 'region'], (list) => table([
+        { key: 'project_code', label: '项目编号' }, { key: 'name', label: '项目' }, { key: 'pm_name', label: '负责人' }, { key: 'region', label: '区域' },
+        { key: 'revenue', label: '收入(万)', fmt: (v) => wan(v) }, { key: 'cost', label: '成本(万)', fmt: (v, r) => (r.priced ? wan(v) : '<span class="qy-mute">未核算</span>') },
+        { key: 'gross', label: '毛利(万)', fmt: (v) => wan(v) }, { key: 'gross_rate', label: '毛利率', fmt: (v) => pct(v) },
+        { key: 'expense', label: '费用(万)', fmt: (v) => wan(v) }, { key: 'net', label: '净利(万)', fmt: (v) => wan(v) }, { key: 'man_days', label: '人天', fmt: (v) => nd(v) },
+      ], list)));
+      body.appendChild(card);
+    };
+    await draw();
+  }
+
+  async function pageRegions(root) {
+    const st = pageRegions.st || (pageRegions.st = {});
+    root.innerHTML = head('区域经营');
+    const body = document.createElement('div');
+    body.className = 'page-body';
+    root.appendChild(body);
+    const draw = async () => {
+      body.innerHTML = '';
+      body.appendChild(await yearBar(root, st, draw));
+      const d = await call(`/qy/regions?year=${st.year}`);
+      body.insertAdjacentHTML('beforeend', `<div class="card">${table([
+        { key: 'region', label: '区域' }, { key: 'owner', label: '区域负责人' }, { key: 'projects', label: '项目数', fmt: (v) => esc(v) },
+        { key: 'revenue', label: '收入(万)', fmt: (v) => wan(v) }, { key: 'cost', label: '成本(万)', fmt: (v) => wan(v) }, { key: 'gross', label: '毛利(万)', fmt: (v) => wan(v) },
+        { key: 'gross_rate', label: '毛利率', fmt: (v) => pct(v) }, { key: 'man_days', label: '人天', fmt: (v) => nd(v) },
+        { key: 'contract', label: '合同额(万)', fmt: (v) => wan(v) }, { key: 'receivable', label: '可回款(万)', fmt: (v) => wan(v) },
+      ], d.rows)}</div>`);
+    };
+    await draw();
+  }
+
+  async function pageManDays(root) {
+    const st = pageManDays.st || (pageManDays.st = {});
+    root.innerHTML = head('人天分布');
+    const body = document.createElement('div');
+    body.className = 'page-body';
+    root.appendChild(body);
+    const CATS = ['正式项目', '日常运维', '售前项目', '内部事务', '内部培训', '请假休假'];
+    const draw = async () => {
+      body.innerHTML = '';
+      body.appendChild(await yearBar(root, st, draw));
+      const d = await call(`/qy/man-days?year=${st.year}`);
+      body.insertAdjacentHTML('beforeend', `<div class="card">${table([
+        { key: 'person_name', label: '姓名', fmt: (v, r) => `${esc(v)}${r.departed ? ' <span class="tag qy-mute">离职</span>' : ''}` },
+        { key: 'total', label: '人天合计', fmt: (v) => nd(v) }, { key: 'plan', label: '计划', fmt: (v) => nd(v) }, { key: 'fill_rate', label: '填报率', fmt: (v) => pct(v) },
+        ...CATS.map((c) => ({ key: c, label: c, fmt: (v, r) => nd(r.categories?.[c]) })),
+      ], d.rows)}</div>`);
+    };
+    await draw();
+  }
+
+  async function pagePerformance(root) {
+    const st = pagePerformance.st || (pagePerformance.st = {});
+    root.innerHTML = head('业绩达成');
+    const body = document.createElement('div');
+    body.className = 'page-body';
+    root.appendChild(body);
+    const draw = async () => {
+      body.innerHTML = '';
+      body.appendChild(await yearBar(root, st, draw));
+      const d = await call(`/qy/performance?year=${st.year}`);
+      const box = document.createElement('div');
+      box.className = 'card';
+      box.innerHTML = table([
+        { key: 'seq', label: '序号' }, { key: 'person_name', label: '姓名' }, { key: 'salary_weight', label: '财务权重', fmt: (v) => (v == null ? '—' : `${v}%`) },
+        { key: 'target_t1', label: '挑战值(万)', fmt: (v) => nd(v) }, { key: 'target_t2', label: '合格值(万)', fmt: (v) => nd(v) }, { key: 'actual', label: '实际(万)', fmt: (v) => nd(v) },
+        { key: 'achieve_t1', label: '挑战达成', fmt: (v) => pct(v) }, { key: 'achieve_t2', label: '合格达成', fmt: (v) => pct(v) }, { key: 'score', label: '得分', fmt: (v) => nd(v) },
+        { key: 'projects', label: '业绩来源', fmt: (v, r) => (Array.isArray(v) && v.length ? `<a href="javascript:void 0" data-p="${esc(r.person_name)}">${v.length} 个项目</a>` : '—') },
+      ], d.rows);
+      box.querySelectorAll('[data-p]').forEach((a) => a.addEventListener('click', () => {
+        const r = d.rows.find((x) => x.person_name === a.dataset.p);
+        modal(`${r.person_name} · 业绩来源`, table([{ key: 'code', label: '项目编号' }, { key: 'name', label: '项目' }, { key: 'm', label: '管理业绩(元)', num: true }, { key: 'c', label: '顾问业绩(元)', num: true }, { key: 'amount', label: '合计(元)', num: true }], r.projects), '', 860);
+      }));
+      body.appendChild(box);
+    };
+    await draw();
+  }
+
+  const PAGES = {
+    'qy-chat': pageChat, 'qy-confirm': pageConfirm, 'qy-dashboard': pageDashboard, 'qy-ledger': pageLedger, 'qy-knowledge': pageKnowledge,
+    'qy-contracts': pageContracts, 'qy-projects': pageProjects, 'qy-pnl': pagePnl, 'qy-regions': pageRegions, 'qy-mandays': pageManDays, 'qy-performance': pagePerformance,
+  };
   window.QY_PAGES = Object.keys(PAGES);
   window.renderQyPage = async function renderQyPage(root, key) {
     try { await (PAGES[key] || pageDashboard)(root); } catch (e) {

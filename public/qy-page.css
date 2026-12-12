@@ -58,3 +58,14 @@
 .qy-modal-body { padding: 16px 18px; max-height: 70vh; overflow: auto; }
 .qy-form label { display: block; margin-bottom: 10px; font-size: 13px; color: #5b6475; }
 .qy-form input, .qy-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
+.qy-mini { margin-bottom: 12px; }
+.qy-mini .qy-metric { cursor: default; }
+.qy-mini .qy-metric-value { font-size: 22px; }
+.qy-filter { margin-bottom: 10px; }
+.qy-filter input { width: 280px; }
+.qy-bar { display: inline-block; width: 60px; height: 6px; background: #edf1f7; border-radius: 3px; margin-right: 6px; vertical-align: middle; overflow: hidden; }
+.qy-bar i { display: block; height: 100%; background: var(--brand, #2459b6); }
+.tag.qy-danger { background: #fdecea; color: #c0392b; }
+.tag.qy-warn { background: #fff4e0; color: #b26a00; }
+.tag.qy-ok { background: #e7f6ec; color: #2e7d4f; }
+.tag.qy-mute, .qy-mute { color: #8a94a6; }

@@ -40,3 +40,8 @@ aivestor-ly-clean-*
 deploy/bs/volumes/
 deploy/bs/certs/
 deploy/bs/.env
+
+# 简道云导出等真实业务数据，禁止入库（仓库公开）
+*.html.export
+/imports/
+综合运营工作台*.html

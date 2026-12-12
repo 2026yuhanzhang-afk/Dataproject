@@ -78,10 +78,11 @@ test('对话登记回款 → L2 卡片 → 财务确认 → 看板更新', async
   assert.equal(ok.status, 200, JSON.stringify(ok.json));
   assert.equal(ok.json.data.status, 'executed');
 
+  await sql`UPDATE contracts SET ledger_years = ARRAY[EXTRACT(year FROM CURRENT_DATE)::int]`;
   const dash = await api('GET', '/api/qy/dashboard', financeToken);
-  const ytd = dash.json.data.find((c) => c.code === 'receipts_ytd');
-  assert.equal(ytd.value, 300000);
-  const det = await api('GET', '/api/qy/metrics/receipts_ytd/detail', financeToken);
+  const paid = dash.json.data.find((c) => c.code === 'paid_total');
+  assert.equal(paid.value, 300000);
+  const det = await api('GET', '/api/qy/metrics/paid_total/detail', financeToken);
   assert.equal(det.json.data.rows.length, 1);
 
   const comp = await api('GET', '/api/qy/compliance', adminToken);
@@ -94,6 +95,18 @@ test('缺字段时返回草稿卡片，不落提案', async () => {
   assert.ok(r.json.data.missing.includes('amount'));
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM action_proposals`;
   assert.equal(n, 1);
+});
+
+test('业绩数据仅管理层可见；人天非管理层只看自己', async () => {
+  const y = new Date().getFullYear();
+  await sql`INSERT INTO person_performance (year, person_name, score) VALUES (${y}, '甲', 80)`;
+  await sql`INSERT INTO person_man_days (year, person_name, total) VALUES (${y}, '甲', 100), (${y}, '财务', 50)`;
+  assert.equal((await api('GET', '/api/qy/performance', financeToken)).status, 403);
+  const ok = await api('GET', '/api/qy/performance', adminToken);
+  assert.equal(ok.json.data.rows.length, 1);
+  const md = await api('GET', '/api/qy/man-days', financeToken);
+  assert.deepEqual(md.json.data.rows.map((r) => r.person_name), ['财务']);
+  assert.equal((await api('GET', '/api/qy/man-days', adminToken)).json.data.rows.length, 2);
 });
 
 test('前端页面可访问且引入了新系统脚本', async () => {
