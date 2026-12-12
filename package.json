@@ -11,7 +11,13 @@
     "db:init": "node scripts/init-db.js",
     "meeting:install-local": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/tencent-meeting/install-local.ps1",
     "meeting:install-bridge": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/tencent-meeting/install-local-bridge.ps1",
-    "meeting:package": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/tencent-meeting/build-packages.ps1"
+    "meeting:package": "powershell -NoProfile -ExecutionPolicy Bypass -File deploy/tencent-meeting/build-packages.ps1",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs",
+    "db:migrate": "node scripts/db-migrate.mjs up",
+    "db:status": "node scripts/db-migrate.mjs status",
+    "db:setup": "node scripts/db-migrate.mjs init",
+    "import:jdy": "node scripts/import-jdy.mjs",
+    "seed:demo": "node scripts/qy-seed-demo.mjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

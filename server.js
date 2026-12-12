@@ -40,6 +40,7 @@ import registerTasks from './lib/tasks.js';
 import registerTravel from './lib/travel.js';
 import registerTravelSettlement from './lib/travel-settlement.js';
 import registerAuditLog, { writeOperationLog } from './lib/audit-log.js';
+import registerQiaoyun from './lib/qy/index.js';
 import { lookupCompany, qccStatus, QccCliError } from './lib/qcc-cli.js';
 import { previewUploadedFile } from './lib/resource-preview.js';
 import { geocodeAddress } from './lib/geocode.js';
@@ -393,11 +394,19 @@ const PERMISSIONS = {
   risk_manager: { attendance: true, business_trip: true, outside: true, leave: true, seal: true, expense: true, weekly_report: true },
   analyst: { attendance: true, business_trip: true, outside: true, leave: true, seal: true, expense: true, weekly_report: true },
   intern: { attendance: true, leave: true, expense: true, weekly_report: true },
+  // 乔云业务系统新增角色（docs/新系统/01-需求规格说明书.md §2）
+  management: { attendance: true, business_trip: true, outside: true, leave: true, seal: true, expense: true, weekly_report: true, weekly_meeting: true, approver: true },
+  sales: { attendance: true, business_trip: true, outside: true, leave: true, seal: true, expense: true, weekly_report: true },
+  consultant: { attendance: true, business_trip: true, outside: true, leave: true, seal: true, expense: true, weekly_report: true },
+  pm: { attendance: true, business_trip: true, outside: true, leave: true, seal: true, expense: true, weekly_report: true },
+  finance: { attendance: true, business_trip: true, outside: true, leave: true, expense: true, weekly_report: true, approver: true },
+  expert: { attendance: true, business_trip: true, outside: true, leave: true, expense: true, weekly_report: true },
 };
 const ROLE_LABELS = {
   super_admin: '超级管理员', hr_admin: '行政人事经理', finance_cashier: '财务出纳', partner: '合伙人',
   investment_manager: '投资经理', operation_manager: '运营经理',
   risk_manager: '风控经理', analyst: '分析师', intern: '实习生',
+  management: '管理层', sales: '销售', consultant: '顾问', pm: '项目经理', finance: '财务', expert: '专家',
 };
 // 新版权限（任务等）以权限设置为准；审批、流程等旧版权限继续沿用角色默认矩阵。
 function buildPermissions(role, config) {
@@ -8941,6 +8950,8 @@ registerCollabEngine(app, { sql, auth, wrap });
 registerSysadmin(app, { sql, auth, wrap });
 // ---------------------------------------------------------------- 系统管理员 P2：提案（Agent 出 diff，人批准才合并）
 registerProposals(app, { sql, auth, wrap });
+// 乔云业务系统：确认卡片、经营台账、看板、知识卡（lib/qy）
+registerQiaoyun(app, { sql, auth, wrap, scheduleSnapshots: process.env.QY_SNAPSHOTS !== '0' });
 // ---------------------------------------------------------------- 系统管理员 P2：发布（只发 main）
 registerPublish(app, { sql, auth, wrap });
 

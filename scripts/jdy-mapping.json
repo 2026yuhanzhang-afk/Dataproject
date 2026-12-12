@@ -1,0 +1,47 @@
+{
+  "projects": {
+    "jdy_id": "数据ID",
+    "name": "项目名称",
+    "company": "客户名称",
+    "stage": "项目阶段",
+    "industry": "所属行业",
+    "pm": "项目经理",
+    "progress": "进度",
+    "planned_start": "计划开始",
+    "planned_end": "计划结束"
+  },
+  "contracts": {
+    "jdy_id": "数据ID",
+    "contract_no": "合同编号",
+    "title": "合同名称",
+    "company": "客户名称",
+    "project": "项目名称",
+    "amount": "合同金额",
+    "signed_date": "签订日期",
+    "status": "合同状态"
+  },
+  "invoices": {
+    "jdy_id": "数据ID",
+    "contract_no": "合同编号",
+    "installment": "期次",
+    "amount": "开票金额",
+    "invoice_date": "开票日期",
+    "invoice_no": "发票号"
+  },
+  "receipts": {
+    "jdy_id": "数据ID",
+    "contract_no": "合同编号",
+    "installment": "期次",
+    "amount": "回款金额",
+    "received_date": "到账日期",
+    "payer": "付款方"
+  },
+  "costs": {
+    "jdy_id": "数据ID",
+    "project": "项目名称",
+    "category": "成本类别",
+    "amount": "金额",
+    "entry_date": "日期",
+    "note": "说明"
+  }
+}
