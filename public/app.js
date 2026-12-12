@@ -730,11 +730,25 @@ function devSwitchMenuItems() {
   }];
 }
 
+// 乔云业务系统：隐藏投资类菜单（基金、投资人、前沿、科学家）。设为 false 可恢复基线菜单。
+const QY_HIDE_INVEST = true;
+
 function menuItems() {
   return [
     { type: 'item', key: 'home', label: '首页', icon: '⌂', navKey: 'nav.home' },
+    // 乔云业务系统：经营与知识入口（public/qy-page.js）
     {
-      type: 'group', label: '发现', icon: '◍', navKey: 'nav.discover', items: [
+      type: 'group', label: '经营', icon: '¥', items: [
+        { key: 'qy-chat', label: '对话登记', icon: '✎' },
+        { key: 'qy-confirm', label: '确认中心', icon: '☑' },
+        { key: 'qy-dashboard', label: '经营看板', icon: '▦' },
+        { key: 'qy-ledger', label: '经营台账', icon: '▤' },
+        { key: 'qy-knowledge', label: '知识卡', icon: '◩' },
+      ],
+    },
+    {
+      // 投资语义模块先隐藏菜单、不删代码（docs/新系统/01-需求规格说明书.md FR-SEM-01）
+      type: 'group', label: '发现', icon: '◍', navKey: 'nav.discover', hidden: QY_HIDE_INVEST, items: [
         { key: 'funds', label: '基金总览', icon: '▤', show: canPerm('fund.view') },
         { key: 'frontier', label: '前沿跟踪', icon: '✦' },
         { key: 'scientists', label: '科学家扫描', icon: '⌕' },
@@ -753,7 +767,7 @@ function menuItems() {
     {
       type: 'group', label: '团队', icon: '◫', navKey: 'nav.team', layout: 'rows', items: [
         { key: 'collab-project', label: '项目协同', icon: '◈', navRow: 1, show: canPerm('collab_project.view') },
-        { key: 'collab-fund', label: '基金协同', icon: '◎', navRow: 1, show: canPerm('collab_fund.view') },
+        { key: 'collab-fund', label: '基金协同', icon: '◎', navRow: 1, show: !QY_HIDE_INVEST && canPerm('collab_fund.view') },
         { key: 'collab-ops', label: '运营协同', icon: '◇', navRow: 2, show: canPerm('collab_ops.view') },
         { key: 'collab-poll', label: '投票中心', icon: '◍', navRow: 2, show: canPerm('poll.view') },
         { key: 'meeting', label: '周会', icon: '▦', navRow: 3, show: canPerm('meeting.view') },
@@ -764,8 +778,8 @@ function menuItems() {
       type: 'group', label: '管线', icon: '▥', navKey: 'nav.pipeline', items: [
         { key: 'projects', label: '项目管理', icon: '▥', show: canPerm('project.view') },
         { key: 'companies', label: '公司管理', icon: '▣', show: canPerm('company.view') },
-        { key: 'fund-management', label: '基金管理', icon: '▤', show: canPerm('fund.view') },
-        { key: 'investor-management', label: '投资人管理', icon: '◉', show: canPerm('investor.view') },
+        { key: 'fund-management', label: '基金管理', icon: '▤', show: !QY_HIDE_INVEST && canPerm('fund.view') },
+        { key: 'investor-management', label: '投资人管理', icon: '◉', show: !QY_HIDE_INVEST && canPerm('investor.view') },
       ],
     },
     { type: 'item', key: 'knowledge', label: '知识', icon: '◩', navKey: 'nav.knowledge', show: canPerm('kb.view') },
@@ -798,7 +812,7 @@ function menuItems() {
       ],
     },
     ...devSwitchMenuItems(), // DEV-SWITCH：一级导航最右侧入口
-  ].filter((m) => !m.navKey || canPerm(m.navKey));
+  ].filter((m) => !m.hidden && (!m.navKey || canPerm(m.navKey)));
 }
 
 function mobileMenu() {
@@ -1460,6 +1474,9 @@ function renderPage() {
     'ai-config': pageAiConfig, 'task-settings': pageTaskSettings, appearance: pageAppearanceSettings,
     'output-settings': pageOutputSettings, settlement: (root) => { state.expenseSettingsTab = 'settlement'; state.page = 'expense-settings'; return pageExpenseSettings(root); },
     'operation-log': pageOperationLog, backup: pageDataBackup,
+    'qy-chat': (r) => window.renderQyPage(r, 'qy-chat'), 'qy-confirm': (r) => window.renderQyPage(r, 'qy-confirm'),
+    'qy-dashboard': (r) => window.renderQyPage(r, 'qy-dashboard'), 'qy-ledger': (r) => window.renderQyPage(r, 'qy-ledger'),
+    'qy-knowledge': (r) => window.renderQyPage(r, 'qy-knowledge'),
   };
   (pages[state.page] || pageHome)(root);
 }
@@ -20706,6 +20723,7 @@ const HASH_NAV_PAGES = new Set([
   'ai-models', 'ai-mcp', 'ai-skills', 'ai-agents', 'ai-harness', 'ai-cli', 'ai-toolbox', 'ai-tool-detail',
   'ai-tokens', 'ai-config',
   'mobile-discover', 'mobile-person', 'mobile-team', 'mobile-pipeline', 'mobile-process',
+  'qy-chat', 'qy-confirm', 'qy-dashboard', 'qy-ledger', 'qy-knowledge',
 ]);
 
 if (!window.__aivestorHashNav) {

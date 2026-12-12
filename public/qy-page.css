@@ -1,0 +1,60 @@
+/* 乔云业务系统页面：确认卡片 / 看板 / 台账 / 知识卡。颜色走全站变量，不覆盖外观设置。 */
+.qy-tabs { display: flex; gap: 6px; margin: 0 0 12px; }
+.qy-tab { border: 1px solid #d6dfec; background: #fff; border-radius: 6px; padding: 6px 14px; cursor: pointer; font-size: 13px; }
+.qy-tab.on { background: var(--brand, #2459b6); border-color: var(--brand, #2459b6); color: #fff; }
+.qy-act { display: inline-flex; align-items: center; gap: var(--act-gap, 6px); }
+.qy-act svg { width: 16px; height: 16px; }
+.qy-card { margin-bottom: 12px; }
+.qy-card-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qy-card-actions { margin-left: auto; display: inline-flex; gap: 6px; }
+.qy-no { color: #8a94a6; font-size: 12px; }
+.qy-level { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; color: #fff; background: #8a94a6; }
+.qy-level.qy-L1 { background: #3c9a5f; }
+.qy-level.qy-L2 { background: #d48806; }
+.qy-level.qy-L3 { background: #c0392b; }
+.qy-src { margin: 8px 0 0; color: #5b6475; font-size: 13px; }
+.qy-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 16px; margin-top: 12px; }
+.qy-field label { display: block; font-size: 12px; color: #8a94a6; margin-bottom: 4px; }
+.qy-field input, .qy-field select { width: 100%; box-sizing: border-box; }
+.qy-field .qy-ref-search { margin-top: 4px; font-size: 12px; }
+.qy-val { font-size: 14px; }
+.qy-req { color: var(--danger, #c0392b); font-style: normal; }
+.qy-foot { margin-top: 8px; font-size: 12px; color: #8a94a6; }
+.qy-err { color: var(--danger, #c0392b); }
+.qy-undone, .qy-rejected, .qy-cancelled { opacity: .65; }
+.qy-input textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.qy-input-bar { display: flex; justify-content: flex-end; margin-top: 8px; }
+.qy-bubble { margin: 14px 0 6px auto; max-width: 70%; width: fit-content; background: var(--brand-soft, #eaf1fb); border-radius: 10px; padding: 8px 12px; }
+.qy-compliance .tag.ok { background: #e7f6ec; color: #2e7d4f; }
+.qy-compliance .tag.danger { background: #fdecea; color: #c0392b; }
+.qy-metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.qy-metric { cursor: pointer; }
+.qy-metric:hover { box-shadow: 0 2px 10px rgba(36, 89, 182, .12); }
+.qy-metric-title { color: #5b6475; font-size: 13px; }
+.qy-metric-value { font-size: 26px; font-weight: 700; margin: 6px 0; font-variant-numeric: tabular-nums; }
+.qy-metric-value small { font-size: 13px; font-weight: 400; margin-left: 4px; color: #8a94a6; }
+.qy-metric-owner { font-size: 12px; color: #8a94a6; }
+.qy-spark { height: 30px; color: var(--brand, #2459b6); }
+.qy-spark svg { width: 100%; height: 30px; }
+.qy-def { font-size: 13px; color: #5b6475; margin-bottom: 10px; }
+.qy-table-wrap { overflow: auto; }
+.qy-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.qy-table th, .qy-table td { padding: 8px 10px; border-bottom: 1px solid #edf1f7; text-align: left; white-space: nowrap; }
+.qy-table th { background: #f6f8fc; font-weight: 600; }
+.qy-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.qy-code { font-size: 11px; white-space: pre-wrap; word-break: break-all; }
+.qy-ask { display: flex; gap: 8px; }
+.qy-ask input { flex: 1; }
+.qy-answer pre { white-space: pre-wrap; font-family: inherit; margin: 0; }
+.qy-cites { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.qy-kcard .qy-k-q { margin-top: 8px; color: #5b6475; }
+.qy-kcard .qy-k-p { margin-top: 6px; }
+.qy-kcard .qy-k-m { margin-top: 6px; font-size: 13px; color: #5b6475; }
+.qy-modal { padding: 0; }
+.qy-modal-head { position: sticky; top: 0; display: flex; align-items: center; gap: var(--act-gap, 6px); padding: 14px 48px 14px 18px; border-bottom: 1px solid #edf1f7; background: #fff; z-index: 1; }
+.qy-modal-head h3 { margin: 0; font-size: 16px; }
+.qy-modal-actions { display: inline-flex; gap: var(--act-gap, 6px); }
+.qy-modal-close { position: absolute; right: 14px; top: 10px; border: 0; background: none; font-size: 22px; cursor: pointer; color: #8a94a6; }
+.qy-modal-body { padding: 16px 18px; max-height: 70vh; overflow: auto; }
+.qy-form label { display: block; margin-bottom: 10px; font-size: 13px; color: #5b6475; }
+.qy-form input, .qy-form textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }

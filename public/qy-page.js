@@ -1,0 +1,361 @@
+/* 乔云业务系统：对话登记、确认中心、经营看板、经营台账、知识卡
+   后端接口见 docs/新系统/04-接口设计.md；写操作一律走 /api/qy/proposals（确认卡片三段式）。 */
+(() => {
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const icon = (k) => (window.uiActionIconSvg ? window.uiActionIconSvg(k) : '');
+  const btn = (kind, text, attrs = '', cls = 'btn sm') => `<button class="${cls} qy-act" data-kind="${kind}" ${attrs}>${icon(kind)}<span>${esc(text)}</span></button>`;
+  const money = (v) => (v == null || v === '' ? '—' : Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const day = (v) => (v ? String(v).slice(0, 10) : '—');
+  const tip = (m, bad) => (window.kbTip ? window.kbTip(m, bad ? 'error' : 'ok') : (bad ? alert(m) : console.log(m)));
+  const me = () => (typeof state !== 'undefined' && state.user) || {};
+  const STATUS = { pending: '待确认', executed: '已执行', rejected: '已驳回', failed: '失败', undone: '已撤销', cancelled: '已撤回' };
+  const KSTATUS = { draft: '草稿', review: '待评审', adopted: '已采纳', rejected: '已驳回', archived: '已归档' };
+
+  async function call(path, opts) { return (await api(path, opts)).data; }
+
+  function head(title, actions = '') {
+    return typeof pageHead === 'function' ? pageHead(title, '', actions) : `<div class="topbar"><h2>${esc(title)}</h2><div class="actions">${actions}</div></div>`;
+  }
+
+  // 弹窗：标题栏固定顶部，操作按钮贴标题右侧，关闭叉在右上角，底部不放按钮（弹窗设计铁律）
+  function modal(title, bodyHtml, actionsHtml = '', width = 720) {
+    const mask = document.createElement('div');
+    mask.className = 'modal-mask';
+    mask.innerHTML = `<div class="modal qy-modal" style="max-width:${width}px">
+      <div class="qy-modal-head"><h3>${esc(title)}</h3><div class="qy-modal-actions">${actionsHtml}</div>
+        <button class="qy-modal-close" data-close aria-label="关闭">×</button></div>
+      <div class="qy-modal-body">${bodyHtml}</div></div>`;
+    document.body.appendChild(mask);
+    const close = () => mask.remove();
+    mask.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
+    return { mask, close, q: (s) => mask.querySelector(s), qa: (s) => [...mask.querySelectorAll(s)] };
+  }
+
+  function table(columns, rows, fmt = {}) {
+    if (!rows.length) return '<div class="empty">暂无数据</div>';
+    return `<div class="qy-table-wrap"><table class="qy-table"><thead><tr>${columns.map((c) => `<th>${esc(c.label || c)}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map((r) => `<tr>${columns.map((c) => {
+        const key = c.key || c;
+        const f = fmt[key] || c.fmt;
+        const v = f ? f(r[key], r) : r[key];
+        const num = c.num || typeof r[key] === 'number' || (typeof r[key] === 'string' && /^-?\d+(\.\d+)?$/.test(r[key]) && /金额|回款|收入|成本|毛利|amount|received|invoiced/.test(key));
+        return `<td class="${num ? 'num' : ''}">${v == null || v === '' ? '—' : (f ? v : esc(num ? money(v) : v))}</td>`;
+      }).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+
+  /* ---------------- 卡片字段渲染（同一份 form_schemas 驱动） ---------------- */
+  function fieldInput(f, value, display, candidates, editable) {
+    const v = value == null ? '' : value;
+    if (!editable) {
+      let shown = display?.[f.key] || v;
+      if (f.type === 'money') shown = money(v);
+      if (f.type === 'json') shown = v ? JSON.stringify(v) : '';
+      return `<div class="qy-field"><label>${esc(f.label)}</label><div class="qy-val">${esc(shown === '' ? '—' : shown)}</div></div>`;
+    }
+    const req = f.required ? ' <i class="qy-req">*</i>' : '';
+    let input;
+    if (f.type === 'enum') {
+      input = `<select data-key="${f.key}"><option value="">请选择</option>${f.options.map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
+    } else if (f.type.startsWith('ref:')) {
+      const opts = (candidates?.[f.key] || []).slice();
+      if (v && !opts.find((o) => o.id === v)) opts.unshift({ id: v, label: display?.[f.key] || v });
+      input = `<select data-key="${f.key}" data-ref="${f.type.slice(4)}"><option value="">请选择</option>${opts.map((o) => `<option value="${esc(o.id)}" ${o.id === v ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select>
+        <input class="qy-ref-search" data-for="${f.key}" placeholder="请输入" />`;
+    } else if (f.type === 'date') {
+      input = `<input type="date" data-key="${f.key}" value="${esc(v)}" />`;
+    } else if (f.type === 'json') {
+      input = `<input data-key="${f.key}" value="${esc(v ? JSON.stringify(v) : '')}" placeholder="请输入" />`;
+    } else {
+      input = `<input data-key="${f.key}" value="${esc(v)}" placeholder="请输入" ${f.type === 'money' || f.type === 'integer' ? 'inputmode="decimal"' : ''} />`;
+    }
+    return `<div class="qy-field"><label>${esc(f.label)}${req}</label>${input}</div>`;
+  }
+
+  function bindRefSearch(scope) {
+    scope.querySelectorAll('.qy-ref-search').forEach((inp) => {
+      let t = null;
+      inp.addEventListener('input', () => {
+        clearTimeout(t);
+        t = setTimeout(async () => {
+          const sel = scope.querySelector(`select[data-key="${inp.dataset.for}"]`);
+          const rows = await call(`/qy/refs/${sel.dataset.ref}?q=${encodeURIComponent(inp.value)}`);
+          const cur = sel.value;
+          sel.innerHTML = `<option value="">请选择</option>${rows.map((o) => `<option value="${esc(o.id)}" ${o.id === cur ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}`;
+        }, 250);
+      });
+    });
+  }
+
+  function readFields(scope) {
+    const out = {};
+    scope.querySelectorAll('[data-key]').forEach((el) => { out[el.dataset.key] = el.value === '' ? null : el.value; });
+    return out;
+  }
+
+  function proposalCard(p, { display = p.display || {}, candidates = {}, onChange } = {}) {
+    const fields = p.form_fields || [];
+    const editable = p.status === 'pending' && p.can_confirm !== false && canConfirmClient(p);
+    const undoable = p.status === 'executed' && p.risk_level === 'L1' && p.undo_deadline && new Date(p.undo_deadline) > new Date();
+    const el = document.createElement('div');
+    el.className = `card qy-card qy-${p.status}`;
+    el.innerHTML = `
+      <div class="qy-card-head">
+        <span class="qy-level qy-${p.risk_level}">${p.risk_level}</span>
+        <b>${esc(p.form_title || p.form_code)}</b><span class="qy-no">#${p.seq}</span>
+        <span class="tag qy-st-${p.status}">${STATUS[p.status] || p.status}</span>
+        <span class="qy-card-actions">
+          ${editable ? btn('save', '确认') + btn('ban', '驳回') : ''}
+          ${undoable ? btn('restart', '撤销') : ''}
+          ${btn('detail', '留痕')}
+        </span>
+      </div>
+      ${p.source_text ? `<div class="qy-src">“${esc(p.source_text)}”${p.proposed_by_agent ? ` · ${esc(p.proposed_by_agent)}` : ''}${p.proposed_by_name ? ` · ${esc(p.proposed_by_name)}` : ''}</div>` : ''}
+      <div class="qy-fields">${fields.map((f) => fieldInput(f, p.payload?.[f.key], display, candidates, editable)).join('')}</div>
+      ${p.status === 'executed' && p.confirmed_by_name ? `<div class="qy-foot">确认人：${esc(p.confirmed_by_name)}</div>` : ''}
+      ${undoable ? `<div class="qy-foot">可撤销至 ${new Date(p.undo_deadline).toLocaleString('zh-CN')}</div>` : ''}
+      ${p.error ? `<div class="qy-foot qy-err">${esc(p.error)}</div>` : ''}`;
+    bindRefSearch(el);
+    const act = (kind) => el.querySelector(`.qy-act[data-kind="${kind}"]`);
+    act('save')?.addEventListener('click', async () => {
+      try {
+        const edits = readFields(el);
+        const r = await call(`/qy/proposals/${p.id}/confirm`, { method: 'POST', body: { edits } });
+        tip('已确认并执行');
+        onChange?.(r);
+      } catch (e) { tip(e.message, true); }
+    });
+    act('ban')?.addEventListener('click', async () => {
+      const reason = prompt('驳回原因') || '';
+      try { const r = await call(`/qy/proposals/${p.id}/reject`, { method: 'POST', body: { reason } }); onChange?.(r); } catch (e) { tip(e.message, true); }
+    });
+    act('restart')?.addEventListener('click', async () => {
+      try { const r = await call(`/qy/proposals/${p.id}/undo`, { method: 'POST' }); tip('已撤销'); onChange?.(r); } catch (e) { tip(e.message, true); }
+    });
+    act('detail')?.addEventListener('click', () => showEvents(p.id));
+    return el;
+  }
+
+  function canConfirmClient(p) {
+    const u = me();
+    if (u.role === 'super_admin') return true;
+    const roles = p.confirm_roles || [];
+    return roles.includes(u.role);
+  }
+
+  async function showEvents(id) {
+    const p = await call(`/qy/proposals/${id}`);
+    const EV = { proposed: '提案', edited: '修改', confirmed_executed: '确认并执行', auto_executed: '自动执行', rejected: '驳回', cancelled: '撤回', undone: '撤销', failed: '失败', execute_error: '执行出错' };
+    modal(`留痕 · #${p.seq} ${p.form_title}`, table(
+      [{ key: 'created_at', label: '时间' }, { key: 'event', label: '动作' }, { key: 'actor_name', label: '操作人' }, { key: 'detail', label: '内容' }],
+      p.events,
+      { created_at: (v) => esc(new Date(v).toLocaleString('zh-CN')), event: (v) => esc(EV[v] || v), detail: (v) => `<code class="qy-code">${esc(JSON.stringify(v))}</code>` },
+    ));
+  }
+
+  /* ---------------- 对话登记 ---------------- */
+  async function pageChat(root) {
+    root.innerHTML = head('对话登记');
+    const body = document.createElement('div');
+    body.className = 'page-body qy-chat';
+    body.innerHTML = `<div class="card qy-input">
+        <textarea id="qyText" rows="3" placeholder="请输入"></textarea>
+        <div class="qy-input-bar">${btn('play', '发送', 'id="qySend"', 'btn')}</div>
+      </div><div id="qyFeed"></div>`;
+    root.appendChild(body);
+    const feed = body.querySelector('#qyFeed');
+    const send = async () => {
+      const text = body.querySelector('#qyText').value.trim();
+      if (!text) return;
+      const bubble = document.createElement('div');
+      bubble.className = 'qy-bubble';
+      bubble.textContent = text;
+      feed.prepend(bubble);
+      try {
+        const r = await call('/qy/chat', { method: 'POST', body: { text } });
+        const slot = document.createElement('div');
+        bubble.after(slot);
+        if (r.kind === 'none') slot.innerHTML = `<div class="card qy-note">${esc(r.message)}</div>`;
+        else if (r.kind === 'draft') slot.appendChild(draftCard(r));
+        else slot.appendChild(proposalCard(r.proposal, {
+          display: r.display, candidates: r.candidates,
+          onChange: (p) => slot.replaceChildren(proposalCard(p)),
+        }));
+        body.querySelector('#qyText').value = '';
+      } catch (e) { tip(e.message, true); }
+    };
+    body.querySelector('#qySend').addEventListener('click', send);
+    body.querySelector('#qyText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); });
+  }
+
+  function draftCard(r) {
+    const el = document.createElement('div');
+    el.className = 'card qy-card qy-draft';
+    el.innerHTML = `<div class="qy-card-head"><span class="qy-level qy-${r.form.risk_level}">${r.form.risk_level}</span><b>${esc(r.form.title)}</b>
+        <span class="tag">待补全</span><span class="qy-card-actions">${btn('save', '提交')}</span></div>
+      <div class="qy-fields">${r.form.fields.map((f) => fieldInput(f, r.payload[f.key], r.display, r.candidates, true)).join('')}</div>`;
+    bindRefSearch(el);
+    el.querySelector('.qy-act[data-kind="save"]').addEventListener('click', async () => {
+      try {
+        const p = await call('/qy/proposals', { method: 'POST', body: { form_code: r.form.code, payload: readFields(el), agent: '经营助理', source_kind: 'chat' } });
+        el.replaceWith(proposalCard(p, { onChange: () => {} }));
+      } catch (e) { tip(e.message, true); }
+    });
+    return el;
+  }
+
+  /* ---------------- 确认中心 ---------------- */
+  async function pageConfirm(root) {
+    const st = pageConfirm.st || (pageConfirm.st = { scope: 'todo' });
+    root.innerHTML = head('确认中心', '<span id="qyCompliance" class="qy-compliance"></span>');
+    const body = document.createElement('div');
+    body.className = 'page-body';
+    body.innerHTML = `<div class="qy-tabs">${[['todo', '待我确认'], ['mine', '我发起的'], ['all', '全部']].map(([k, l]) => `<button class="qy-tab ${st.scope === k ? 'on' : ''}" data-scope="${k}">${l}</button>`).join('')}</div><div id="qyList"></div>`;
+    root.appendChild(body);
+    body.querySelectorAll('.qy-tab').forEach((b) => b.addEventListener('click', () => { st.scope = b.dataset.scope; pageConfirm(root); }));
+    call('/qy/compliance').then((c) => {
+      const el = root.querySelector('#qyCompliance');
+      if (el) el.innerHTML = `<span class="tag ${c.passed ? 'ok' : 'danger'}">L2+ 未确认执行 ${c.l2_unconfirmed_executions} 次</span>`;
+    }).catch(() => {});
+    const list = body.querySelector('#qyList');
+    const rows = await call(`/qy/proposals?scope=${st.scope}`);
+    if (!rows.length) { list.innerHTML = '<div class="card"><div class="empty">暂无卡片</div></div>'; return; }
+    const forms = Object.fromEntries((await call('/qy/forms')).map((f) => [f.code, f]));
+    for (const r of rows) {
+      list.appendChild(proposalCard({ ...r, form_fields: forms[r.form_code]?.fields || [] }, { onChange: () => pageConfirm(root) }));
+    }
+  }
+
+  /* ---------------- 经营看板 ---------------- */
+  async function pageDashboard(root) {
+    root.innerHTML = head('经营看板');
+    const body = document.createElement('div');
+    body.className = 'page-body';
+    root.appendChild(body);
+    const cards = await call('/qy/dashboard');
+    body.innerHTML = `<div class="qy-metrics">${cards.map((c) => `
+      <div class="card qy-metric" data-code="${esc(c.code)}" title="${esc(c.definition)}">
+        <div class="qy-metric-title">${esc(c.title)}</div>
+        <div class="qy-metric-value">${c.error ? '<span class="qy-err">计算失败</span>' : `${c.unit === '元' ? money(c.value) : esc(c.value)}<small>${esc(c.unit)}</small>`}</div>
+        <div class="qy-spark">${spark(c.trend)}</div>
+        <div class="qy-metric-owner">口径负责人：${esc(c.owner || '—')}</div>
+      </div>`).join('')}</div>`;
+    body.querySelectorAll('.qy-metric').forEach((el) => el.addEventListener('click', async () => {
+      try {
+        const d = await call(`/qy/metrics/${el.dataset.code}/detail`);
+        modal(`${d.title} · ${d.unit === '元' ? money(d.value) : d.value}${d.unit}`, `<div class="qy-def">${esc(d.definition)}</div>${table(d.columns, d.rows)}${d.truncated ? '<div class="qy-foot">仅显示前 500 行</div>' : ''}`, '', 960);
+      } catch (e) { tip(e.message, true); }
+    }));
+  }
+
+  function spark(trend) {
+    if (!trend || trend.length < 2) return '';
+    const vs = trend.map((t) => t.value);
+    const min = Math.min(...vs); const max = Math.max(...vs);
+    const pts = vs.map((v, i) => `${(i / (vs.length - 1)) * 100},${max === min ? 15 : 28 - ((v - min) / (max - min)) * 26}`).join(' ');
+    return `<svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
+  }
+
+  /* ---------------- 经营台账 ---------------- */
+  async function pageLedger(root) {
+    const st = pageLedger.st || (pageLedger.st = { tab: 'contracts' });
+    root.innerHTML = head('经营台账');
+    const body = document.createElement('div');
+    body.className = 'page-body';
+    body.innerHTML = `<div class="qy-tabs">${[['contracts', '合同'], ['receipts', '回款'], ['projects', '项目']].map(([k, l]) => `<button class="qy-tab ${st.tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div><div class="card" id="qyLedger"></div>`;
+    root.appendChild(body);
+    body.querySelectorAll('.qy-tab').forEach((b) => b.addEventListener('click', () => { st.tab = b.dataset.tab; pageLedger(root); }));
+    const box = body.querySelector('#qyLedger');
+    const rows = await call(`/qy/${st.tab}`);
+    const cols = {
+      contracts: [{ key: 'contract_no', label: '合同编号' }, { key: 'title', label: '合同名称' }, { key: 'company_name', label: '客户' }, { key: 'project_name', label: '项目' },
+        { key: 'amount', label: '合同金额', num: true }, { key: 'received', label: '已回款', num: true }, { key: 'invoiced', label: '已开票', num: true }, { key: 'signed_date', label: '签订日期', fmt: (v) => day(v) }, { key: 'status', label: '状态' }],
+      receipts: [{ key: 'received_date', label: '到账日期', fmt: (v) => day(v) }, { key: 'contract_no', label: '合同编号' }, { key: 'company_name', label: '客户' }, { key: 'installment', label: '期次' },
+        { key: 'amount', label: '金额', num: true }, { key: 'payer', label: '付款方' }, { key: 'proposal_id', label: '来源', fmt: (v) => (v ? '确认卡片' : '导入') }],
+      projects: [{ key: 'name', label: '项目' }, { key: 'company_name', label: '客户' }, { key: 'stage', label: '阶段' }, { key: 'progress', label: '进度%' }, { key: 'pm_name', label: 'PM' },
+        { key: 'planned_end', label: '计划结束', fmt: (v) => day(v) }],
+    }[st.tab];
+    box.innerHTML = table(cols, rows);
+  }
+
+  /* ---------------- 知识卡 ---------------- */
+  async function pageKnowledge(root) {
+    const st = pageKnowledge.st || (pageKnowledge.st = { status: 'adopted' });
+    root.innerHTML = head('知识卡', btn('edit', '起草知识卡', 'id="qyNewCard"', 'btn sm'));
+    const body = document.createElement('div');
+    body.className = 'page-body';
+    body.innerHTML = `<div class="card qy-ask"><input id="qyQ" placeholder="请输入" />${btn('play', '提问', 'id="qyAsk"')}</div>
+      <div id="qyAnswer"></div>
+      <div class="qy-tabs">${[['adopted', '已采纳'], ['review', '待评审'], ['draft', '草稿'], ['rejected', '已驳回']].map(([k, l]) => `<button class="qy-tab ${st.status === k ? 'on' : ''}" data-st="${k}">${l}</button>`).join('')}</div>
+      <div id="qyCards"></div>`;
+    root.appendChild(body);
+    body.querySelectorAll('.qy-tab').forEach((b) => b.addEventListener('click', () => { st.status = b.dataset.st; pageKnowledge(root); }));
+    root.querySelector('#qyNewCard').addEventListener('click', () => editCard(null, () => pageKnowledge(root)));
+    const ask = async () => {
+      const q = body.querySelector('#qyQ').value.trim();
+      if (!q) return;
+      const a = await call('/qy/knowledge/ask', { method: 'POST', body: { question: q } });
+      body.querySelector('#qyAnswer').innerHTML = `<div class="card qy-answer"><pre>${esc(a.text)}</pre>
+        ${a.citations.length ? `<div class="qy-cites">${a.citations.map((c) => `<span class="tag">${esc(c.ref)} ${esc(c.title)}${(c.sources || []).map((s) => ` · ${esc(s.title)}${s.page ? ` p.${esc(s.page)}` : ''}`).join('')}</span>`).join('')}</div>` : ''}</div>`;
+    };
+    body.querySelector('#qyAsk').addEventListener('click', ask);
+    body.querySelector('#qyQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') ask(); });
+    const cards = await call(`/qy/knowledge/cards?status=${st.status}`);
+    const box = body.querySelector('#qyCards');
+    if (!cards.length) { box.innerHTML = '<div class="card"><div class="empty">暂无知识卡</div></div>'; return; }
+    const reviewer = ['expert', 'management', 'super_admin'].includes(me().role);
+    for (const c of cards) {
+      const el = document.createElement('div');
+      el.className = 'card qy-kcard';
+      el.innerHTML = `<div class="qy-card-head"><b>K-${c.seq} ${esc(c.title)}</b><span class="tag">${KSTATUS[c.status]}</span>${c.industry ? `<span class="tag subtle">${esc(c.industry)}</span>` : ''}
+          <span class="qy-card-actions">${btn('edit', '编辑')}${reviewer && ['draft', 'review'].includes(c.status) ? btn('save', '采纳') + btn('ban', '驳回') : ''}</span></div>
+        ${c.question ? `<div class="qy-k-q">${esc(c.question)}</div>` : ''}
+        <div class="qy-k-p">${esc(c.practice)}</div>
+        ${c.applicable ? `<div class="qy-k-m"><b>适用：</b>${esc(c.applicable)}</div>` : ''}
+        ${c.counter_example ? `<div class="qy-k-m"><b>反例：</b>${esc(c.counter_example)}</div>` : ''}
+        <div class="qy-k-m"><b>出处：</b>${(c.sources || []).map((s) => `${esc(s.title)}${s.page ? ` p.${esc(s.page)}` : ''}`).join('；') || '—'}</div>
+        <div class="qy-foot">起草：${esc(c.drafted_by_name || c.drafted_by_agent || '—')}${c.expert_name ? ` · 评审：${esc(c.expert_name)}` : ''}</div>`;
+      el.querySelector('.qy-act[data-kind="edit"]').addEventListener('click', () => editCard(c, () => pageKnowledge(root)));
+      el.querySelector('.qy-act[data-kind="save"]')?.addEventListener('click', () => review(c.id, 'adopt', () => pageKnowledge(root)));
+      el.querySelector('.qy-act[data-kind="ban"]')?.addEventListener('click', () => review(c.id, 'reject', () => pageKnowledge(root)));
+      box.appendChild(el);
+    }
+  }
+
+  async function review(id, decision, done) {
+    const note = decision === 'reject' ? (prompt('驳回原因') || '') : '';
+    try { await call(`/qy/knowledge/cards/${id}/review`, { method: 'POST', body: { decision, note } }); done(); } catch (e) { tip(e.message, true); }
+  }
+
+  function editCard(c, done) {
+    const v = c || { title: '', question: '', practice: '', applicable: '', counter_example: '', industry: '', sources: [] };
+    const src = (v.sources || []).map((s) => `${s.title}${s.page ? `|${s.page}` : ''}`).join('\n');
+    const m = modal(c ? `编辑 K-${c.seq}` : '起草知识卡', `<div class="qy-form">
+        ${[['title', '标题'], ['question', '问题'], ['industry', '行业']].map(([k, l]) => `<label>${l}<input data-k="${k}" value="${esc(v[k])}" placeholder="请输入" /></label>`).join('')}
+        ${[['practice', '做法'], ['applicable', '适用条件'], ['counter_example', '反例']].map(([k, l]) => `<label>${l}<textarea data-k="${k}" rows="3" placeholder="请输入">${esc(v[k])}</textarea></label>`).join('')}
+        <label>出处（每行一条：文档名|页码）<textarea data-k="sources" rows="2" placeholder="请输入">${esc(src)}</textarea></label>
+      </div>`, btn('save', '保存') + btn('share', '提交评审'));
+    const collect = (submit) => {
+      const o = { submit };
+      m.qa('[data-k]').forEach((el) => { o[el.dataset.k] = el.value; });
+      o.sources = o.sources.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [title, page] = l.split('|'); return { type: 'kb_document', title: title.trim(), page: (page || '').trim() }; });
+      return o;
+    };
+    const save = async (submit) => {
+      try {
+        if (c) await call(`/qy/knowledge/cards/${c.id}`, { method: 'PUT', body: collect(submit) });
+        else await call('/qy/knowledge/cards', { method: 'POST', body: collect(submit) });
+        m.close(); done();
+      } catch (e) { tip(e.message, true); }
+    };
+    m.q('.qy-act[data-kind="save"]').addEventListener('click', () => save(false));
+    m.q('.qy-act[data-kind="share"]').addEventListener('click', () => save(true));
+  }
+
+  const PAGES = { 'qy-chat': pageChat, 'qy-confirm': pageConfirm, 'qy-dashboard': pageDashboard, 'qy-ledger': pageLedger, 'qy-knowledge': pageKnowledge };
+  window.QY_PAGES = Object.keys(PAGES);
+  window.renderQyPage = async function renderQyPage(root, key) {
+    try { await (PAGES[key] || pageDashboard)(root); } catch (e) {
+      root.innerHTML = `<div class="page-body"><div class="card"><div class="empty">${esc(e.message)}</div></div></div>`;
+    }
+  };
+})();
