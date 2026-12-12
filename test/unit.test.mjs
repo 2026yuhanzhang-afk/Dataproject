@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validatePayload, extractionPrompt } from '../lib/qy/form-schema.js';
-import { cnToNumber, extractAmount, extractDate, extractInstallment, detectIntent } from '../lib/qy/intent.js';
+import { cnToNumber, extractAmount, extractDate, extractInstallment, detectIntent, normalizeStage } from '../lib/qy/intent.js';
 import { keywords } from '../lib/qy/knowledge.js';
 import { listMigrations } from '../lib/qy/migrator.js';
 import fs from 'node:fs';
@@ -65,7 +65,10 @@ test('意图识别', () => {
   assert.equal(detectIntent('A 客户第二笔回款 30 万今天到账了'), 'receipt.register');
   assert.equal(detectIntent('和华东能源签约了，合同额 100 万'), 'contract.register');
   assert.equal(detectIntent('华东能源数据治理一期进入蓝图阶段'), 'project.advance');
+  assert.equal(detectIntent('华东能源数据治理一期项目已完成'), 'project.advance');
   assert.equal(detectIntent('今天天气不错'), null);
+  assert.equal(normalizeStage('验收通过了'), '已完成');
+  assert.equal(normalizeStage('已经开始实施'), '进行中');
 });
 
 test('知识检索关键词切分', () => {

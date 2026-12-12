@@ -72,12 +72,19 @@
     intern: '分析师',
   };
   const initial = (name) => String(name || '·').slice(0, 1);
+  // 数据治理项目阶段：合同前 / 进行中 / 已完成 / 已终结（收款完全自动转已终结）
   const TABS = [
-    ['pre', '投前项目', '储备 · 尽调 · 协议'],
-    ['post', '投后项目', '已投项目协同'],
-    ['exited', '已退出项目', '已退出 / 已回收'],
-    ['dropped', '已放弃项目', '放弃 / 终止'],
+    ['pre_contract', '合同前', '商机 · 未签合同'],
+    ['active', '进行中', '已签合同 · 交付中'],
+    ['done', '已完成', '交付完成 · 待收款'],
+    ['closed', '已终结', '收款完全 / 终止'],
   ];
+  const TAB_KEYS = TABS.map(([k]) => k);
+  const DEFAULT_TAB = 'active';
+  const QY_FLOW = {
+    合同前: { next: '进行中', desc: '确认合同已签订，项目进入交付。登记合同后系统也会自动转入进行中。' },
+    进行中: { next: '已完成', desc: '交付工作全部完成，进度记为 100%。收款完全后系统会自动转为已终结。' },
+  };
   const TAB_META = Object.fromEntries(TABS.map(([key, label, desc]) => [key, { label, desc }]));
   const ROUND_RE = /(种子轮|天使轮|Pre[-\s]*A\+?\s*轮|Pre[-\s]*A|A\+?\s*轮|B\+?\s*轮|C\+?\s*轮|D\+?\s*轮|战略轮|战略融资)/i;
   const cleanRound = (v) => String(v || '').replace(/\s+/g, '').trim();
@@ -125,7 +132,7 @@
     const jumpId = String(state.collabJumpId || '');
     if (jumpId) state.collabJumpId = '';
     const P = {
-      projects: [], tab: ['pre', 'post', 'exited', 'dropped'].includes(state.collabTab) ? state.collabTab : 'pre',
+      projects: [], tab: TAB_KEYS.includes(state.collabTab) ? state.collabTab : DEFAULT_TAB,
       activeId: jumpId || state.collabProjectId || '',
       detail: null, messages: [], resources: [], perms: { can_upload: false, can_approve: false }, canCreate: false,
       pollTick: 0, busy: false,
@@ -152,13 +159,13 @@
                 ${TABS.map(([key, label, desc]) => `<option value="${key}" ${P.tab === key ? 'selected' : ''}>${label} · ${desc}</option>`).join('')}
               </select>
             </div>
-            <div class="collab-search"><input id="collabSearch" placeholder="搜索项目 / 公司 / 基金" autocomplete="off" /></div>
+            <div class="collab-search"><input id="collabSearch" placeholder="搜索项目 / 客户 / 负责人" autocomplete="off" /></div>
             <div class="collab-projects" id="collabProjects"><div class="collab-empty-mini">正在载入项目…</div></div>
             <div class="collab-left-foot"><span>我的项目</span><b id="collabMineCount">—</b></div>
           </aside>
 
           <section class="collab-center" id="collabCenter">
-            <div class="collab-empty"><span>◈</span><b>选择一个项目开始协同</b><p>左侧按投前、投后、已退出、已放弃分类展示。</p></div>
+            <div class="collab-empty"><span>◈</span><b>选择一个项目开始协同</b><p>左侧按合同前、进行中、已完成、已终结分类展示。</p></div>
           </section>
 
           <aside class="collab-right" id="collabRight">
@@ -169,7 +176,7 @@
       </div>`;
 
     const setTab = (tab) => {
-      P.tab = ['pre', 'post', 'exited', 'dropped'].includes(tab) ? tab : 'pre';
+      P.tab = TAB_KEYS.includes(tab) ? tab : DEFAULT_TAB;
       state.collabTab = P.tab;
       renderList();
       const list = filteredProjects();
@@ -181,6 +188,7 @@
       return P.projects.filter((p) => p.tab === P.tab).filter((p) => !kw
         || String(p.name || '').toLowerCase().includes(kw)
         || String(p.company_name || '').toLowerCase().includes(kw)
+        || String(p.pm_name || '').toLowerCase().includes(kw)
         || String(p.fund_name || '').toLowerCase().includes(kw)
         || String(p.fund_short || '').toLowerCase().includes(kw));
     };
@@ -200,14 +208,14 @@
       q('#collabMineCount').textContent = P.projects.length;
       const list = filteredProjects();
       if (!list.length) {
-        q('#collabProjects').innerHTML = `<div class="collab-empty-mini">${P.projects.length ? '该分类下暂无项目' : '还没有加入任何项目'}<br />${P.canCreate ? '可点击上方协同图标发起' : '请联系合伙人邀请你加入'}</div>`;
+        q('#collabProjects').innerHTML = `<div class="collab-empty-mini">${P.projects.length ? '该分类下暂无项目' : '还没有加入任何项目'}<br />${P.canCreate ? '可点击上方协同图标发起' : '请联系项目负责人邀请你加入'}</div>`;
         return;
       }
       q('#collabProjects').innerHTML = list.map((p) => {
         const ms = (p.members || []).slice(0, 4);
         return `<div class="collab-proj ${p.id === P.activeId ? 'active' : ''}" data-proj="${p.id}">
           <div class="collab-proj-top"><b title="${esc2(p.name)}">${esc2(p.name)}</b><em class="${p.stage_substate ? 'pending' : ''}">${esc2(p.stage_label || p.stage || '—')}</em></div>
-          <div class="collab-proj-company">${(p.fund_short || p.fund_name) ? esc2(p.fund_short || p.fund_name) + ' · ' : ''}${esc2(p.company_short || p.company_name || '—')}</div>
+          <div class="collab-proj-company">${esc2(p.company_short || p.company_name || '—')}${p.pm_name ? ' · ' + esc2(p.pm_name) : ''}</div>
           <div class="collab-proj-bottom">
             <div class="collab-mini-avatars">${ms.map((m) => `<i style="background:${colorOf(m.full_name)}">${CollabDocTools.avatarInner(m.full_name, m.avatar)}</i>`).join('')}${ms.length ? '' : '<i class="ghost">·</i>'}</div>
             <small>${relTime(p.last_active_at)}</small>
@@ -279,7 +287,7 @@
         P.messages = d.data.messages || [];
         P.resources = d.data.resources || [];
         P.perms = { ...(d.data.viewer || {}) };
-        P.tab = ['pre', 'post', 'exited', 'dropped'].includes(d.data.tab) ? d.data.tab : P.tab;
+        P.tab = TAB_KEYS.includes(d.data.tab) ? d.data.tab : P.tab;
         state.collabTab = P.tab;
         renderList();
         renderCenter();
@@ -299,8 +307,8 @@
       const companyName = d.company_short || d.company_name || '未关联公司';
       const stage = d.stage || '—';
       const stageLabel = d.stage_label || stage;
-      const flowVisible = !['dropped', 'exited'].includes(d.tab);
-      const canAdvance = flowVisible && stage !== '投后' && !(d.stage_vote && ['pending', 'rejected'].includes(d.stage_vote.status)) && Boolean(d.viewer && d.viewer.can_advance);
+      const flowVisible = d.tab !== 'closed';
+      const canAdvance = flowVisible && Boolean(QY_FLOW[stage]) && Boolean(d.viewer && d.viewer.can_advance);
       const canTerminate = flowVisible && Boolean(d.viewer && d.viewer.can_terminate);
       const canEdit = Boolean(d.viewer && d.viewer.can_edit_project);
       const logo = d.company_logo
@@ -313,11 +321,10 @@
             <div class="collab-title-main">
               <div class="collab-title-line">
                 <button class="collab-project-name" id="collabProjectName" type="button" title="查看公司信息">${esc2(shortName)}</button>
-                <button class="collab-round-chip ${round ? '' : 'empty'}" id="collabRoundBtn" type="button" title="查看本轮估值与融资金额">${esc2(round || '轮次未填')}</button>
                 <button class="collab-stage-chip ${d.stage_substate ? 'pending' : ''}" id="collabStageBtn" type="button" title="查看阶段时间节点"><span>${esc2(stageLabel)}</span></button>
                 ${flowVisible ? `<div class="collab-flow-actions">
                   <button class="collab-flow-btn edit" id="collabEditProject" type="button" ${canEdit ? '' : 'disabled'} title="${canEdit ? '编辑项目情况' : '当前账号无编辑项目信息权限'}" aria-label="编辑项目情况"></button>
-                  <button class="collab-flow-btn advance" id="collabAdvance" type="button" ${canAdvance ? '' : 'disabled'} title="${canAdvance ? '推进到下一阶段' : (d.stage_vote && ['pending', 'rejected'].includes(d.stage_vote.status) ? '投票未通过/表决中，项目暂不能推进' : '项目已进入投后，无需继续推进')}" aria-label="推进到下一阶段">
+                  <button class="collab-flow-btn advance" id="collabAdvance" type="button" ${canAdvance ? '' : 'disabled'} title="${canAdvance ? '推进到下一阶段' : (stage === '已完成' ? '项目已完成，收款完全后自动转为已终结' : '当前账号无推进权限')}" aria-label="推进到下一阶段">
                     ${window.uiGlobalActionIconSvg ? window.uiGlobalActionIconSvg('progress') : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2c1.2 1.8 1.8 4.1 1.8 6.5v2.5l1.8 1.9v1.2l-2.6-.4-.9 2.1H7.9l-.9-2.1-2.6.4v-1.2l1.8-1.9V7.7c0-2.4.6-4.7 1.8-6.5Z" fill="currentColor"/><path d="M6.9 13.4h2.2L8 15.5l-1.1-2.1Z" fill="currentColor"/><circle cx="8" cy="6.1" r="1.1" fill="#2f7cf6"/></svg>'}
                   </button>
                   <button class="collab-flow-btn stop" id="collabTerminate" type="button" ${canTerminate ? '' : 'disabled'} title="${canTerminate ? '终止项目' : '当前账号无终止权限'}" aria-label="终止项目">
@@ -325,7 +332,7 @@
                   </button>
                 </div>` : ''}
               </div>
-              <div class="collab-title-sub">${esc2(d.fund_short || d.fund_name || '未关联基金')} · ${esc2(companyName)} · 项目协同</div>
+              <div class="collab-title-sub">${esc2(companyName)}${d.pm_name ? ' · 负责人 ' + esc2(d.pm_name) : ''}${d.region ? ' · ' + esc2(d.region) : ''} · 项目协同</div>
             </div>
           </div>
           <div class="collab-head-stats">
@@ -446,7 +453,7 @@
       const t = timelineOf(d);
       const stage = d.stage || '—';
       const stageSub = d.stage_substate || '';
-      const stageIdx = { 储备: 0, 尽调: 1, 协议: 2, 投后: 3 }[stage];
+      const stageIdx = { 合同前: 0, 进行中: 1, 已完成: 2, 已终结: 3 }[stage];
       const node = (label, desc, value, level) => {
         const done = stageIdx == null ? Boolean(value) : stageIdx >= level;
         const current = stageIdx === level;
@@ -454,7 +461,7 @@
           <i></i><b>${label}</b><span>${desc}</span><em>${value ? fmtInfoDate(value) : (done ? '时间未记录' : '待推进')}</em>
         </div>`;
       };
-      const reserve = t.reserve_at || d.entry_at || d.created_at;
+      const reserve = t['合同前'] || t.reserve_at || d.entry_at || d.created_at;
       return `
         <div class="collab-info-head">
           <div class="collab-stage-mark">${esc2(stage.slice(0, 1))}</div>
@@ -462,11 +469,12 @@
           <button class="collab-info-x" type="button" data-info-close aria-label="关闭">✕</button>
         </div>
         <div class="collab-time-line">
-          ${node('储备', '进入项目储备池', reserve, 0)}
-          ${node('立项', '立项投票通过后进入尽调', t.initiation_at, 1)}
-          ${node('投决', '投决投票通过后进入协议', t.decision_at, 2)}
+          ${node('合同前', '商机跟进，合同未签', reserve, 0)}
+          ${node('进行中', '合同已签，交付中', t['进行中'] || d.planned_start, 1)}
+          ${node('已完成', '交付完成，等待收款', t['已完成'] || d.actual_end_date, 2)}
+          ${node('已终结', '收款完全或项目终止', t['已终结'], 3)}
         </div>
-        <div class="collab-info-foot">阶段由投票结果驱动：未通过停留在「${esc2(stage)}${stageSub ? ' · ' + esc2(stageSub) : ''}」；阶段时间在通过后记录</div>`;
+        <div class="collab-info-foot">登记合同后自动进入「进行中」；合同已回款达到合同额时自动转为「已终结」</div>`;
     }
 
     function openInfoPop(kind, anchor) {
@@ -1119,13 +1127,13 @@
       mask.className = 'modal-mask';
       mask.innerHTML = `<div class="modal" style="max-width:720px">
         <h3>编辑项目情况</h3>
-        <div class="hint" style="margin-bottom:12px">${esc2(d.company_short || d.company_name || '未关联公司')} · ${esc2(d.fund_short || d.fund_name || '未关联基金')}</div>
+        <div class="hint" style="margin-bottom:12px">${esc2(d.company_short || d.company_name || '未关联客户')}${d.pm_name ? ' · 负责人 ' + esc2(d.pm_name) : ''}</div>
         <div class="form-grid">
-          <div><label class="hint">项目简称</label><input id="cpeName" maxlength="60" value="${esc2(shortNameOf(d))}" placeholder="例如：极瞳光电" /></div>
-          <div><label class="hint">轮次</label><input id="cpeRound" list="cpeRoundOptions" value="${esc2(d.round || '')}" placeholder="例如：Pre-A轮" />
+          <div class="full"><label class="hint">项目名称</label><input id="cpeName" maxlength="60" value="${esc2(shortNameOf(d))}" placeholder="例如：2027 某集团主数据治理项目" /></div>
+          <div style="display:none"><label class="hint">轮次</label><input id="cpeRound" list="cpeRoundOptions" value="${esc2(d.round || '')}" placeholder="例如：Pre-A轮" />
             <datalist id="cpeRoundOptions">${['种子轮', '天使轮', 'Pre-A轮', 'A轮', 'A+轮', 'B轮', 'B+轮', 'C轮', '战略轮'].map((x) => `<option value="${x}"></option>`).join('')}</datalist></div>
-          <div><label class="hint">本轮投前估值（万元）</label><input id="cpePreMoney" type="number" min="0" step="0.01" value="${esc2(money(d.pre_money_valuation))}" /></div>
-          <div><label class="hint">本轮融资金额（万元）</label><input id="cpeFinancing" type="number" min="0" step="0.01" value="${esc2(money(d.financing_amount))}" /></div>
+          <div style="display:none"><label class="hint">本轮投前估值（万元）</label><input id="cpePreMoney" type="number" min="0" step="0.01" value="${esc2(money(d.pre_money_valuation))}" /></div>
+          <div style="display:none"><label class="hint">本轮融资金额（万元）</label><input id="cpeFinancing" type="number" min="0" step="0.01" value="${esc2(money(d.financing_amount))}" /></div>
           <div class="full"><label class="hint">行业赛道（三级）</label>${trackSelects('cpe', { l1: d.track_l1, l2: d.track_l2, l3: d.track_l3 }, tracks, mask)}</div>
         </div>
         <div class="err" id="cpeErr"></div>
@@ -1144,7 +1152,7 @@
         const err = mask.querySelector('#cpeErr');
         err.textContent = '';
         const name = mask.querySelector('#cpeName').value.trim();
-        if (!name) { err.textContent = '项目简称必填'; return; }
+        if (!name) { err.textContent = '项目名称必填'; return; }
         const round = mask.querySelector('#cpeRound').value.trim();
         const fullName = round && !name.endsWith(' ' + round) ? `${name} ${round}` : name;
         btn.disabled = true;
@@ -1176,14 +1184,15 @@
     function openProjectFlowModal(action) {
       const d = P.detail;
       if (!d) return;
-      const stage = d.stage || '储备';
-      const isPost = d.pipeline === 'post' || stage === '投后';
+      const stage = d.stage || '合同前';
+      const isPost = !QY_FLOW[stage];
       const flows = {
+        ...QY_FLOW,
         '储备': { next: '尽调', vote: '立项投票', weekly: '立项', sub: '待立项', desc: '先向基金投委发起立项投票；投票通过后才进入尽调，未通过则停留在「待立项」。' },
         '尽调': { next: '协议', vote: '投决投票', weekly: '投决', sub: '待投决', desc: '先向基金投委发起投决投票；投票通过后才进入协议，未通过则停留在「待投决」。' },
         '协议': { next: '投后', vote: '', weekly: '投后汇报', desc: '协议项目将进入投后阶段，并自动撰写一条下次周会汇报内容。' },
       };
-      const flow = isPost ? null : (flows[stage] || flows['储备']);
+      const flow = isPost ? null : flows[stage];
       const gateVote = flow && flow.vote && d.stage_vote && d.stage_vote.vote_type === flow.vote ? d.stage_vote : null;
       const gateBlocked = Boolean(gateVote && ['pending', 'rejected'].includes(gateVote.status));
       const gateMessage = gateVote
@@ -1197,19 +1206,19 @@
         <h3>${isTerminate ? '终止项目' : '推进项目'}</h3>
         <div class="pt-flow-project"><b>${esc2(d.name)}</b><span>${esc2(d.company_name || '')} · 当前阶段 ${esc2(stage)}</span></div>
         ${isTerminate ? `
-          <div class="pt-flow-tip">终止后将自动撰写一条周报进入下次周会，并把项目移入「已放弃」。该操作会保留项目历史资料。</div>
+          <div class="pt-flow-tip">终止后项目移入「已终结」，项目历史资料全部保留。</div>
           <label class="hint">终止原因（可选）</label>
-          <textarea id="ptTerminateReason" class="pt-flow-reason" placeholder="例如：技术路线验证不及预期 / 估值分歧过大"></textarea>
+          <textarea id="ptTerminateReason" class="pt-flow-reason" placeholder="例如：客户需求取消 / 合同终止"></textarea>
         ` : flow ? `
           <div class="pt-flow-stage"><span>${esc2(stage)}${d.stage_substate ? ` · ${esc2(d.stage_substate)}` : ''}</span><i>→</i><b>${esc2(flow.vote ? `${flow.next}（${flow.vote}通过后）` : flow.next)}</b></div>
           <div class="pt-flow-tip">${esc2(gateMessage || flow.desc)}</div>
           <div class="pt-flow-list">
             <div><span>预期阶段</span><b>${esc2(flow.vote ? `${flow.next}（投票通过后）` : flow.next)}</b></div>
-            <div><span>自动动作</span><b>${flow.vote ? `创建${esc2(flow.vote)} · 加入${esc2(flow.weekly)}周会` : `加入${esc2(flow.weekly)}周会`}</b></div>
-            <div><span>周会归属</span><b>${esc2(owner)}</b></div>
+            ${flow.weekly ? `<div><span>自动动作</span><b>${flow.vote ? `创建${esc2(flow.vote)} · 加入${esc2(flow.weekly)}周会` : `加入${esc2(flow.weekly)}周会`}</b></div>
+            <div><span>周会归属</span><b>${esc2(owner)}</b></div>` : ''}
           </div>` : `
-          <div class="pt-flow-tip">该项目已进入投后阶段，无需继续推进。如需结束项目，可使用「终止」。</div>
-          <div class="pt-flow-list"><div><span>当前阶段</span><b>投后</b></div></div>`}
+          <div class="pt-flow-tip">项目已完成，收款完全后系统会自动转为「已终结」。如需提前结束，可使用「终止」。</div>
+          <div class="pt-flow-list"><div><span>当前阶段</span><b>${esc2(stage)}</b></div></div>`}
         <div class="err" id="ptFlowErr"></div>
         <div class="form-actions">
           <button class="btn subtle" id="ptFlowCancel">${flow || isTerminate ? '取消' : '关闭'}</button>
@@ -1241,9 +1250,9 @@
           close();
           P.tab = res.data.tab;
           state.collabTab = P.tab;
-          if (isTerminate) kbTip('项目已终止，周报已写入下次周会，项目已移入「已放弃」');
+          if (isTerminate) kbTip('项目已终止，已移入「已终结」');
           else if (res.data.vote) kbTip(`${res.data.vote.vote_type}已发起并推送投委，项目保持在「${res.data.stage}${res.data.stage_substate ? ' · ' + res.data.stage_substate : ''}」；投票通过后自动进入「${flow.next}」`);
-          else kbTip(`项目已推进至「${res.data.stage}」，周会日程已生成`);
+          else kbTip(`项目已推进至「${res.data.stage}」`);
           await loadProjects(res.data.id);
         } catch (e) {
           btn.disabled = false;
@@ -1511,7 +1520,7 @@
       openProjectModal(null, null, {
         collab: true,
         onCreated: async (p) => {
-          P.tab = ['pre', 'post', 'exited', 'dropped'].includes(p.tab) ? p.tab : 'pre';
+          P.tab = TAB_KEYS.includes(p.tab) ? p.tab : DEFAULT_TAB;
           state.collabTab = P.tab;
           await loadProjects(p.id);
         },

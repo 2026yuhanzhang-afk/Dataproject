@@ -807,7 +807,7 @@
     control_height: 34,
     card_pad: 14,
     system_logo: '/brand-icon-qt.png?v=1',
-    system_name: '投资智能体平台',
+    system_name: '乔天数据治理平台',
     theme_preset: 'ocean',
     hide_win_frame: false,
     graph_autoplay_seconds: 10,
@@ -2489,7 +2489,7 @@
               <div class="appr-window-bar"><span class="appr-win-dots"><i></i><i></i><i></i></span><span class="appr-win-title">${esc(cfg.system_name)}</span></div>
               <div class="appr-window-body">
                 <img class="appr-win-logo" id="apprWinLogo" src="${esc(cfg.system_logo)}" alt="系统 Logo" />
-                <div><b id="apprWinName">${esc(cfg.system_name)}</b><small>AIVESTOR LY · 办公与协同工作台</small></div>
+                <div><b id="apprWinName">${esc(cfg.system_name)}</b><small>数据治理业务协同工作台</small></div>
                 <span class="appr-win-badge" id="apprWinFrame">${cfg.hide_win_frame ? '无边框窗口' : '系统窗口'}</span>
               </div>
             </div>

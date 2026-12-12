@@ -38,7 +38,7 @@ test('导入项目/合同/回款，重复执行不重复，改值会更新', asy
   assert.equal(r1.receipts, 1);
   assert.equal(r1.problems.length, 2);
   const [p] = await sql`SELECT stage, progress FROM projects WHERE jdy_id = 'p1'`;
-  assert.equal(p.stage, '蓝图');
+  assert.equal(p.stage, '进行中');
   assert.equal(p.progress, 40);
 
   sheets.receipts[0]['回款金额'] = 350000;

@@ -3,7 +3,7 @@
 
 // 品牌常量：登录页首屏在「外观设置」加载前就要正确，故用常量而非等接口
 // 正式值仍由 appearance_settings 覆盖（见 appearance-settings.js 的 applyBrand）
-const BRAND_NAME = '投资智能体平台';
+const BRAND_NAME = '乔天数据治理平台';
 const BRAND_LOGO = '/brand-icon-qt.png?v=1';
 
 // 浏览器标签标题统一由脚本校正，避免旧缓存或客户端 WebView 按错误编码解析 HTML 标题
@@ -627,8 +627,8 @@ function renderLogin(err = '') {
   <div class="login-wrap">
     <form class="login-card" id="loginForm">
       <div class="brand"><img class="mark-img lg" src="${BRAND_LOGO}" alt="${BRAND_NAME}" /><h1>${BRAND_NAME}</h1></div>
-      <p class="sub">私有化部署 · 模型自选 · 能力自生长</p>
-      <p class="sub sub-minor">业务协作不依赖外部办公平台 ｜ 红鸟启航 · 上海投行</p>
+      <p class="sub">售前 · 交付 · 经营 · 知识 一体化</p>
+      <p class="sub sub-minor">数据治理业务协同 ｜ 私有化部署</p>
       <div class="field"><label>账号</label><input id="username" autocomplete="username" placeholder="请输入账号" /></div>
       <div class="field"><label>密码</label><input id="password" type="password" autocomplete="current-password" placeholder="请输入密码" /></div>
       <div class="err" id="loginErr">${esc(err)}</div>
@@ -13718,7 +13718,7 @@ async function openUserModal(user, mode = 'view') {
 }
 
 
-/* ---------------------------------------------------------------- 投资智能体平台 */
+/* ---------------------------------------------------------------- 乔天数据治理平台 */
 function modulePage(root, cfg) {
   root.innerHTML = pageHead(cfg.title, cfg.desc);
   const body = document.createElement('div');
@@ -16129,10 +16129,14 @@ async function openProjectModal(project, presetCompany, opts = {}) {
   const collab = Boolean(opts && opts.collab);
   const fundId = d.fund_id || '';
   const initPipe = collab ? (d.pipeline === 'post' ? 'post' : 'pre') : (d.pipeline || 'pre');
-  const stageOptions = (pipe) => collab ? (pipe === 'post' ? ['投后'] : ['储备', '尽调', '协议']) : STAGE_OPTIONS;
-  const initStage = collab
+  const QY_STAGES = ['合同前', '进行中', '已完成', '已终结'];
+  const stageOptions = (pipe) => QY_HIDE_INVEST ? (project ? QY_STAGES : ['合同前', '进行中'])
+    : collab ? (pipe === 'post' ? ['投后'] : ['储备', '尽调', '协议']) : STAGE_OPTIONS;
+  const initStage = QY_HIDE_INVEST ? (QY_STAGES.includes(d.stage) ? d.stage : '合同前')
+    : collab
     ? (initPipe === 'post' ? '投后' : (['储备', '尽调', '协议'].includes(d.stage) ? d.stage : '储备'))
     : (d.stage || '储备');
+  const hideInv = QY_HIDE_INVEST ? ' style="display:none"' : '';
   const agentCatalog = [...((agentRes && agentRes.data) || window.COLLAB_AGENTS || [])];
   for (const a of (d.agents || [])) {
     const key = typeof a === 'string' ? a : a.agent_key;
@@ -16155,19 +16159,19 @@ async function openProjectModal(project, presetCompany, opts = {}) {
   mask.innerHTML = `<div class="modal" style="max-width:760px">
     <h3>${project ? '编辑项目' : '新建项目'}</h3>
     <div class="form-grid">
-      <div><label class="hint">关联基金（必选）</label><select id="pfFund"><option value="">请选择基金</option>${(funds.data || []).map((f) => `<option value="${f.id}" ${f.id === fundId ? 'selected' : ''}>${esc(f.short_name || f.name)}（${esc(f.lifecycle_stage || '—')}）</option>`).join('')}</select></div>
-      <div><label class="hint">关联公司</label><div class="collab-company-pick"><select id="pfCompany" ${project ? 'disabled' : ''}>${companies.data.length ? companies.data.map((c) => `<option value="${c.id}" ${c.id === companyId ? 'selected' : ''}>${esc(c.full_name)}</option>`).join('') : '<option value="">请先新建公司</option>'}</select>${collab ? '<button class="btn sm btn-new" type="button" id="pfNewCompany">新建公司</button>' : ''}</div></div>
-      <div><label class="hint">项目名称</label><input id="pfName" value="${esc(d.name || '')}" placeholder="例如：xx 智能" /></div>
-      <div><label class="hint">轮次（选填）</label><input id="pfRound" list="pfRoundOptions" value="${esc(d.round || '')}" placeholder="例如：A轮 / Pre-A轮 / 天使轮" />
+      <div${hideInv}><label class="hint">关联基金（必选）</label><select id="pfFund"><option value="">请选择基金</option>${(funds.data || []).map((f) => `<option value="${f.id}" ${f.id === fundId ? 'selected' : ''}>${esc(f.short_name || f.name)}（${esc(f.lifecycle_stage || '—')}）</option>`).join('')}</select></div>
+      <div><label class="hint">${QY_HIDE_INVEST ? '客户' : '关联公司'}</label><div class="collab-company-pick"><select id="pfCompany" ${project ? 'disabled' : ''}>${companies.data.length ? companies.data.map((c) => `<option value="${c.id}" ${c.id === companyId ? 'selected' : ''}>${esc(c.full_name)}</option>`).join('') : '<option value="">请先新建公司</option>'}</select>${collab ? '<button class="btn sm btn-new" type="button" id="pfNewCompany">新建公司</button>' : ''}</div></div>
+      <div><label class="hint">项目名称</label><input id="pfName" value="${esc(d.name || '')}" placeholder="${QY_HIDE_INVEST ? '例如：2027 某集团主数据治理项目' : '例如：xx 智能'}" /></div>
+      <div${hideInv}><label class="hint">轮次（选填）</label><input id="pfRound" list="pfRoundOptions" value="${esc(d.round || '')}" placeholder="例如：A轮 / Pre-A轮 / 天使轮" />
         <datalist id="pfRoundOptions">${['种子轮', '天使轮', 'Pre-A轮', 'A轮', 'A+轮', 'B轮', 'B+轮', 'C轮', '战略轮'].map((x) => `<option value="${x}"></option>`).join('')}</datalist></div>
-      <div><label class="hint">本轮投前估值（万元，选填）</label><input id="pfPreMoney" type="number" min="0" step="0.01" value="${d.pre_money_valuation ? Number(d.pre_money_valuation) / 10000 : ''}" placeholder="例如：30000" /></div>
-      <div><label class="hint">本轮融资金额（万元，选填）</label><input id="pfFinancing" type="number" min="0" step="0.01" value="${d.financing_amount ? Number(d.financing_amount) / 10000 : ''}" placeholder="例如：5000" /></div>
+      <div${hideInv}><label class="hint">本轮投前估值（万元，选填）</label><input id="pfPreMoney" type="number" min="0" step="0.01" value="${d.pre_money_valuation ? Number(d.pre_money_valuation) / 10000 : ''}" placeholder="例如：30000" /></div>
+      <div${hideInv}><label class="hint">本轮融资金额（万元，选填）</label><input id="pfFinancing" type="number" min="0" step="0.01" value="${d.financing_amount ? Number(d.financing_amount) / 10000 : ''}" placeholder="例如：5000" /></div>
       <div class="full"><label class="hint">行业赛道（默认继承公司，可改）</label>${trackSelects('pf', cur, tracks, mask)}</div>
-      <div><label class="hint">管线类型</label><select id="pfPipe">${(collab ? PIPE_TABS.filter(([k]) => k === 'pre' || k === 'post') : PIPE_TABS).map(([k, v]) => `<option value="${k}" ${initPipe === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+      <div${hideInv}><label class="hint">管线类型</label><select id="pfPipe">${(collab ? PIPE_TABS.filter(([k]) => k === 'pre' || k === 'post') : PIPE_TABS).map(([k, v]) => `<option value="${k}" ${initPipe === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div><label class="hint">阶段</label><select id="pfStage">${stageOptions(initPipe).map((st) => `<option value="${st}" ${initStage === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
     </div>
     <h3 style="margin-top:16px;font-size:14px">项目组</h3>
-    <div class="hint" style="margin-bottom:6px">可拉合伙人、投资经理、风控经理入群协作；运营经理建项目时自动入组</div>
+    <div class="hint" style="margin-bottom:6px">${QY_HIDE_INVEST ? "可拉项目经理、顾问等成员入群协作；创建人自动入组" : "可拉合伙人、投资经理、风控经理入群协作；运营经理建项目时自动入组"}</div>
     <div id="memberRows"></div>
     <div><button class="btn sm subtle" id="addMember" type="button">+ 添加成员</button></div>
     ${collab ? `<h3 style="margin-top:16px;font-size:14px">Agent 成员</h3>
@@ -16281,8 +16285,8 @@ async function openProjectModal(project, presetCompany, opts = {}) {
       dropped_at: $('#pfDroppedAt') ? $('#pfDroppedAt').value || null : undefined,
       drop_reason: $('#pfDropReason') ? $('#pfDropReason').value : undefined,
     };
-    if (!body.company_id) { errEl.textContent = '请先创建公司并选择关联公司'; return; }
-    if (!project && !body.fund_id) { errEl.textContent = '请选择关联基金，新建项目必须匹配一只已创建的基金'; return; }
+    if (!body.company_id) { errEl.textContent = QY_HIDE_INVEST ? '请先创建客户并选择' : '请先创建公司并选择关联公司'; return; }
+    if (!QY_HIDE_INVEST && !project && !body.fund_id) { errEl.textContent = '请选择关联基金，新建项目必须匹配一只已创建的基金'; return; }
     if (!body.name) { errEl.textContent = '项目名称必填'; return; }
     try {
       if (!project && collab) body.agents = [...mask.querySelectorAll('.pfAgent:checked')].map((x) => x.value);

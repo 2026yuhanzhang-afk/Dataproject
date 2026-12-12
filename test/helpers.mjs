@@ -30,7 +30,7 @@ export async function makeUser(sql, username, role, fullName = username) {
 export async function seedBasics(sql) {
   const [co] = await sql`INSERT INTO companies (full_name, short_name) VALUES ('华东能源集团有限公司', '华东能源') RETURNING id`;
   const [co2] = await sql`INSERT INTO companies (full_name, short_name) VALUES ('西南制造股份有限公司', '西南制造') RETURNING id`;
-  const [p] = await sql`INSERT INTO projects (company_id, name, stage, biz_line) VALUES (${co.id}, '华东能源数据治理一期', '诊断', 'dg') RETURNING id`;
+  const [p] = await sql`INSERT INTO projects (company_id, name, stage, biz_line) VALUES (${co.id}, '华东能源数据治理一期', '进行中', 'dg') RETURNING id`;
   const [c] = await sql`INSERT INTO contracts (contract_no, title, company_id, project_id, amount, signed_date)
     VALUES ('QY-2026-001', '华东能源数据治理一期合同', ${co.id}, ${p.id}, 1000000, '2026-10-01') RETURNING id`;
   return { companyId: co.id, company2Id: co2.id, projectId: p.id, contractId: c.id };

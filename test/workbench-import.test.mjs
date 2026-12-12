@@ -45,11 +45,11 @@ test('导入合同、项目、年度损益、人天、业绩；重复导入幂�
   assert.equal(Number(c.paid_imported), 200000);
   assert.equal(c.has_po, true);
   const [p] = await sql`SELECT stage, region, pm_name, actual_man_days, overdue_status, progress FROM projects WHERE project_code = 'P-1'`;
-  assert.equal(p.stage, '实施');
+  assert.equal(p.stage, '进行中');
   assert.equal(Number(p.actual_man_days), 40.125);
   assert.equal(p.progress, 40);
   const [old] = await sql`SELECT stage FROM projects WHERE project_code = 'P-0'`;
-  assert.equal(old.stage, '已结项');
+  assert.equal(old.stage, '已完成');
   const fin = await sql`SELECT f.year, p.project_code, f.revenue, f.cost, f.priced, f.man_days FROM project_financials f JOIN projects p ON p.id = f.project_id ORDER BY 1, 2`;
   assert.equal(fin.find((x) => x.project_code === 'P-1').cost, null, '未核算成本保持为空');
   assert.ok(fin.find((x) => x.project_code === 'P-9' && x.year === 2026), '只在人天里出现的项目也建档');

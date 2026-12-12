@@ -24,7 +24,7 @@ before(async () => {
 after(async () => { await sql?.end(); });
 
 test('基线 122 张表 + 新增 15 张 = 137（含 schema_migrations）', async () => {
-  const [{ n }] = await sql`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public'`;
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
   assert.equal(n, 137);
 });
 
@@ -82,25 +82,25 @@ test('L2 不能被提案人自己手工确认；超额回款被执行器拒绝�
 
 test('L1 阶段推进：自动执行，24 小时内可撤销并恢复原状态', async () => {
   const p = await createProposal(sql, {
-    formCode: 'project.advance', user: pm, payload: { project_id: ids.projectId, stage: '蓝图', progress: 35 },
+    formCode: 'project.advance', user: pm, payload: { project_id: ids.projectId, stage: '已完成', progress: 35 },
   });
   assert.equal(p.status, 'executed');
   assert.ok(p.undo_deadline);
   let [proj] = await sql`SELECT stage, progress, stage_timeline FROM projects WHERE id = ${ids.projectId}`;
-  assert.equal(proj.stage, '蓝图');
+  assert.equal(proj.stage, '已完成');
   assert.equal(proj.progress, 35);
-  assert.ok(proj.stage_timeline['蓝图']);
+  assert.ok(proj.stage_timeline['已完成']);
 
   await assert.rejects(undoProposal(sql, p.id, consultant), /发起人或有权角色/);
   const u = await undoProposal(sql, p.id, pm);
   assert.equal(u.status, 'undone');
   [proj] = await sql`SELECT stage, progress FROM projects WHERE id = ${ids.projectId}`;
-  assert.equal(proj.stage, '诊断');
+  assert.equal(proj.stage, '进行中');
   assert.equal(proj.progress, 0);
 });
 
 test('L1 超过撤销期限不可撤销；L2 不支持撤销', async () => {
-  const p = await createProposal(sql, { formCode: 'project.advance', user: pm, payload: { project_id: ids.projectId, stage: '实施' } });
+  const p = await createProposal(sql, { formCode: 'project.advance', user: pm, payload: { project_id: ids.projectId, stage: '已完成' } });
   await sql`UPDATE action_proposals SET undo_deadline = now() - interval '1 minute' WHERE id = ${p.id}`;
   await assert.rejects(undoProposal(sql, p.id, pm), /撤销期限/);
   const [l2] = await sql`SELECT id FROM action_proposals WHERE risk_level = 'L2' AND status = 'executed' LIMIT 1`;
@@ -140,10 +140,10 @@ test('对话意图：一句话抽出客户、合同、金额、日期、期次',
   assert.equal(r.payload.amount, 200000);
   assert.equal(r.payload.received_date, '2026-12-12');
   assert.equal(r.payload.installment, 2);
-  const s = await parseIntent(sql, '华东能源数据治理一期进入验收阶段，进度 90%', { now });
+  const s = await parseIntent(sql, '华东能源数据治理一期已经验收通过，进度 90%', { now });
   assert.equal(s.form_code, 'project.advance');
   assert.equal(s.payload.project_id, ids.projectId);
-  assert.equal(s.payload.stage, '验收');
+  assert.equal(s.payload.stage, '已完成');
   assert.equal(s.payload.progress, 90);
   const c = await parseIntent(sql, '和西南制造签约了，合同编号 QY-2026-009，合同额 80 万，12月10日签的', { now });
   assert.equal(c.form_code, 'contract.register');
@@ -159,9 +159,9 @@ test('看板：按角色可见、数字可下钻、口径一致、快照幂等',
   await sql`INSERT INTO project_financials (year, project_id, revenue, cost, man_days, priced) VALUES (${y}, ${ids.projectId}, 800000, 320000, 120.5, true)`;
   const finCards = await dashboard(sql, finance);
   const codes = finCards.map((c) => c.code);
-  assert.deepEqual(codes, ['revenue_year', 'gross_rate_year', 'contract_amount', 'paid_total', 'receivable_now', 'pending_amount', 'man_days_year', 'overdue_projects', 'projects_active']);
+  assert.deepEqual(codes, ['revenue_year', 'gross_rate_year', 'contract_amount', 'paid_total', 'receivable_now', 'pending_amount', 'man_days_year', 'overdue_projects', 'projects_active', 'projects_closed']);
   const consCards = await dashboard(sql, consultant);
-  assert.deepEqual(consCards.map((c) => c.code), ['man_days_year', 'overdue_projects', 'projects_active'], '财务类指标对顾问不可见');
+  assert.deepEqual(consCards.map((c) => c.code), ['man_days_year', 'overdue_projects', 'projects_active', 'projects_closed'], '财务类指标对顾问不可见');
   await assert.rejects(metricDetail(sql, consultant, 'revenue_year'), /无权/);
 
   const v = (code) => finCards.find((c) => c.code === code).value;
@@ -211,4 +211,24 @@ test('知识卡：无出处不能采纳；采纳后才进入问答且答案带�
   const ans = composeAnswer(r);
   assert.match(ans.text, new RegExp(`K-${adopted.seq}`));
   assert.equal(ans.citations[0].sources[0].page, '12');
+});
+
+test('项目阶段：登记合同进入进行中，收款完全自动已终结，撤销回款恢复', async () => {
+  const [co] = await sql`SELECT id FROM companies LIMIT 1`;
+  const [p] = await sql`INSERT INTO projects (company_id, name, biz_line) VALUES (${co.id}, '阶段测试项目', 'dg') RETURNING id, stage`;
+  assert.equal(p.stage, '合同前');
+  const [c] = await sql`INSERT INTO contracts (contract_no, title, company_id, project_id, amount, signed_date, paid_imported)
+    VALUES ('QY-STAGE-1', '阶段测试合同', ${co.id}, ${p.id}, 100000, '2026-11-01', 40000) RETURNING id`;
+  let [r] = await sql`SELECT stage FROM projects WHERE id = ${p.id}`;
+  assert.equal(r.stage, '进行中');
+  await sql`UPDATE projects SET stage = '已完成' WHERE id = ${p.id}`;
+  const [rc] = await sql`INSERT INTO receipts (contract_id, amount, received_date) VALUES (${c.id}, 60000, '2026-12-01') RETURNING id`;
+  [r] = await sql`SELECT stage, stage_timeline FROM projects WHERE id = ${p.id}`;
+  assert.equal(r.stage, '已终结');
+  assert.equal(r.stage_timeline.auto_closed_from, '已完成');
+  await sql`DELETE FROM receipts WHERE id = ${rc.id}`;
+  [r] = await sql`SELECT stage FROM projects WHERE id = ${p.id}`;
+  assert.equal(r.stage, '已完成');
+  const [f] = await sql`SELECT fields FROM form_schemas WHERE code = 'project.advance'`;
+  assert.deepEqual(f.fields.find((x) => x.key === 'stage').options, ['合同前', '进行中', '已完成', '已终结']);
 });

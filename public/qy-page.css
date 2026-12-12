@@ -69,3 +69,9 @@
 .tag.qy-warn { background: #fff4e0; color: #b26a00; }
 .tag.qy-ok { background: #e7f6ec; color: #2e7d4f; }
 .tag.qy-mute, .qy-mute { color: #8a94a6; }
+
+/* 项目阶段标签（v107） */
+.tag.qy-stage-pre { background: #fff4e5; color: #b26a00; }
+.tag.qy-stage-active { background: #e8f1ff; color: #1f5fbf; }
+.tag.qy-stage-done { background: #e9f8ef; color: #1c7a43; }
+.tag.qy-stage-closed { background: #eef0f3; color: #5b6472; }

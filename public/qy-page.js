@@ -407,25 +407,28 @@
     await draw();
   }
 
+  const STAGE_CLS = { 合同前: 'pre', 进行中: 'active', 已完成: 'done', 已终结: 'closed' };
   async function pageProjects(root) {
     root.innerHTML = head('交付项目');
     const body = document.createElement('div');
     body.className = 'page-body';
     root.appendChild(body);
     const rows = await call('/qy/projects');
-    const active = rows.filter((r) => r.stage !== '已结项');
-    body.innerHTML = summaryRow([['进行中', active.length, '个'], ['已超期', active.filter((r) => r.overdue_status === '已超期').length, '个'],
-      ['有超期风险', active.filter((r) => r.overdue_status === '有超期风险').length, '个'], ['已结项', rows.length - active.length, '个']]);
+    const by = (st) => rows.filter((r) => r.stage === st).length;
+    const open = rows.filter((r) => r.stage === '合同前' || r.stage === '进行中');
+    body.innerHTML = summaryRow([['合同前', by('合同前'), '个'], ['进行中', by('进行中'), '个'], ['已完成', by('已完成'), '个 · 待收款'],
+      ['已终结', by('已终结'), '个 · 收款完全/终止'], ['超期 / 风险', open.filter((r) => r.overdue_status === '已超期' || r.overdue_status === '有超期风险').length, '个']]);
+    body.insertAdjacentHTML('beforeend', '<div class="qy-def">阶段口径：合同前 = 未签合同；进行中 = 已签合同交付中；已完成 = 交付完成待收款；已终结 = 合同已回款达到合同额（自动）或人工终止。可在搜索框输入阶段名筛选。</div>');
     const card = document.createElement('div');
     card.className = 'card';
-    card.appendChild(filterBox(rows, ['project_code', 'name', 'company_name', 'pm', 'members', 'region'], (list) => table([
-      { key: 'project_code', label: '项目编号' }, { key: 'name', label: '项目' }, { key: 'company_name', label: '客户' }, { key: 'pm', label: 'PM' },
-      { key: 'region', label: '区域' }, { key: 'stage', label: '阶段' },
+    card.appendChild(filterBox(rows, ['name', 'company_name', 'pm', 'members', 'region', 'stage', 'project_code'], (list) => table([
+      { key: 'name', label: '项目' }, { key: 'company_name', label: '客户' }, { key: 'pm', label: 'PM' },
+      { key: 'region', label: '区域' }, { key: 'stage', label: '阶段', fmt: (v) => `<span class="tag qy-stage-${STAGE_CLS[v] || 'mute'}">${esc(v || '—')}</span>` },
       { key: 'plan_man_days', label: '计划人天', fmt: (v) => nd(v) }, { key: 'actual_man_days', label: '实际人天', fmt: (v) => nd(v) },
       { key: 'progress', label: '人天进度', fmt: (v) => `<span class="qy-bar"><i style="width:${Math.min(100, Number(v) || 0)}%"></i></span>${esc(v ?? 0)}%` },
       { key: 'planned_end', label: '计划结束', fmt: (v) => day(v) },
       { key: 'overdue_status', label: '预警', fmt: (v, r) => (v ? `<span class="tag qy-${OVERDUE[v] || 'mute'}" title="${esc(r.overdue_reason || '')}">${esc(v)}</span>` : '—') },
-      { key: 'members', label: '成员' },
+      { key: 'members', label: '成员' }, { key: 'project_code', label: '简道云编号', fmt: (v) => `<span class="hint">${esc(v || '')}</span>` },
     ], list)));
     body.appendChild(card);
   }
