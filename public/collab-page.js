@@ -285,6 +285,8 @@
         P.detail = d.data;
         P.messages = d.data.messages || [];
         P.resources = d.data.resources || [];
+        P.folders = d.data.folders || [];
+        P.docFolder = null;
         P.perms = { ...(d.data.viewer || {}) };
         P.tab = TAB_KEYS.includes(d.data.tab) ? d.data.tab : P.tab;
         state.collabTab = P.tab;
@@ -976,11 +978,11 @@
           for (const f of files) {
             const up = await uploadFile(f);
             await api('/collab/projects/' + P.detail.id + '/resources', { method: 'POST', body: {
-              file_name: up.file_name, file_url: up.file_url, file_size: f.size, title: f.name,
+              file_name: up.file_name, file_url: up.file_url, file_size: f.size, title: f.name, folder_id: P.docFolder || null,
             } });
             n += 1;
           }
-          kbTip(`${n} 份资料已上传，等待合伙人 / 投资经理核准`);
+          kbTip(`${n} 份资料已上传到「${folderPathText(P.docFolder)}」，等待项目负责人核准`);
           await refreshResources();
           await refreshProjects();
         } catch (err) { kbTip(err.message, 'err'); }
@@ -1108,6 +1110,7 @@
       try {
         const d = await api('/collab/projects/' + P.detail.id + '/resources');
         P.resources = d.data || [];
+        if (Array.isArray(d.folders)) P.folders = d.folders;
         P.perms = { ...P.perms, ...(d.permissions || {}) };
         renderResources();
       } catch (e) { if (!silent) kbTip(e.message, 'err'); }
@@ -1272,8 +1275,7 @@
       const rematchIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 10a6.2 6.2 0 1 1-1.9-4.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M16.4 3.6v3.9h-3.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       const groups = [
         { key: 'kb', title: '知识库文档', desc: '知识管家自动推荐', color: '#2f7cf6', icon: '◈', items: P.resources.filter((r) => r.layer === 'kb') },
-        { key: 'project', title: '项目文档', desc: '已核准归档的资料', color: '#16a085', icon: '▤', items: P.resources.filter((r) => r.layer === 'project' && r.status === 'approved') },
-        { key: 'upload', title: '上传文档', desc: '待核准 / 未归档', color: '#e08c2b', icon: '⇧', items: P.resources.filter((r) => r.layer === 'upload') },
+        { key: 'docs', title: '项目文档', desc: '按目录管理；新上传的文件标“待核准”，核准后才作为 Agent 回答依据', color: '#16a085', icon: '▤', items: P.resources.filter((r) => r.layer === 'upload' || (r.layer === 'project' && r.status === 'approved')) },
         { key: 'artifact', title: '产物文件', desc: '本项目 Agent 生产', color: '#7c5cff', icon: '✦', items: P.resources.filter((r) => r.layer === 'artifact') },
       ];
       const resHead = right.querySelector('.collab-res-head');
@@ -1291,11 +1293,12 @@
             <div class="collab-res-group-head"><span style="background:${g.color}"></span><b>${g.title}</b><em>${g.items.length}</em>
               ${g.key === 'kb' && canManageKb ? `<button class="collab-res-group-btn match" data-gact="search" type="button" id="collabKbMatch" title="手动匹配知识库文档">${matchIcon}手动匹配</button>` : ''}
               ${g.key === 'kb' && canManageKb ? `<button class="collab-res-group-btn" data-gact="search" type="button" id="collabKbRematch" title="按当前行业与赛道重新算一遍推荐，手动匹配的条目会保留">${rematchIcon}重新匹配</button>` : ''}
-              ${g.key === 'upload' && P.perms.can_upload ? `<button class="collab-res-group-btn" data-gact="attach" type="button" data-batch-upload title="选择一个或多个文件上传">${plusIcon}批量上传</button>` : ''}
+              ${g.key === 'docs' && P.perms.can_upload ? `<button class="collab-res-group-btn" type="button" data-new-folder title="在当前目录下新建文件夹">＋文件夹</button>` : ''}
+              ${g.key === 'docs' && P.perms.can_upload ? `<button class="collab-res-group-btn" data-gact="attach" type="button" data-batch-upload title="上传到当前目录">${plusIcon}上传</button>` : ''}
             </div>
             <div class="collab-res-group-desc">${g.desc}</div>
-            ${g.items.length ? g.items.map((r) => resourceRow(r, g, project)).join('') : '<div class="collab-res-empty">暂无文件</div>'}
-            ${memoryHtml(g.key)}
+            ${g.key === 'docs' ? docsBrowser(g, project) : (g.items.length ? g.items.map((r) => resourceRow(r, g, project)).join('') : '<div class="collab-res-empty">暂无文件</div>')}
+            ${memoryHtml(g.key === 'docs' ? 'project' : g.key)}
           </section>`).join('')}
         </div>`;
       right.querySelectorAll('[data-rel-mem]').forEach((el) => window.RelatedMemories.mount(el, {
@@ -1308,7 +1311,7 @@
         e.stopPropagation();
         try {
           await api('/collab/resources/' + b.dataset.resApprove + '/approve', { method: 'POST' });
-          kbTip('已核准，资料进入「项目文档」');
+          kbTip('已核准，Agent 回答时会引用这份资料');
           await refreshResources();
           await refreshProjects();
         } catch (err) { kbTip(err.message, 'err'); }
@@ -1317,7 +1320,7 @@
         e.stopPropagation();
         try {
           await api('/collab/resources/' + b.dataset.resReject + '/reject', { method: 'POST' });
-          kbTip('已驳回，保留在「上传文档」');
+          kbTip('已驳回');
           await refreshResources();
         } catch (err) { kbTip(err.message, 'err'); }
       }));
@@ -1339,6 +1342,41 @@
         });
       }
       right.querySelectorAll('[data-batch-upload]').forEach((b) => b.addEventListener('click', () => q('#collabFileInput')?.click()));
+      right.querySelectorAll('[data-folder-open]').forEach((b) => b.addEventListener('click', (e) => {
+        if (e.target.closest('[data-folder-act]')) return;
+        P.docFolder = b.dataset.folderOpen || null;
+        renderResources();
+      }));
+      right.querySelectorAll('[data-folder-act]').forEach((b) => b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const f = (P.folders || []).find((x) => x.id === b.dataset.fid);
+        if (!f) return;
+        try {
+          if (b.dataset.folderAct === 'rename') {
+            const name = prompt('文件夹新名称', f.name);
+            if (!name || name.trim() === f.name) return;
+            await api('/collab/folders/' + f.id, { method: 'PATCH', body: { name: name.trim() } });
+          } else if (b.dataset.folderAct === 'delete') {
+            if (!confirm(`删除文件夹「${f.name}」？只能删除空文件夹。`)) return;
+            await api('/collab/folders/' + f.id, { method: 'DELETE' });
+          }
+          await refreshResources();
+        } catch (err) { kbTip(err.message, 'err'); }
+      }));
+      right.querySelector('[data-new-folder]')?.addEventListener('click', async () => {
+        const name = prompt(`在「${folderPathText(P.docFolder)}」下新建文件夹，名称：`, '');
+        if (!name || !name.trim()) return;
+        try {
+          const r = await api('/collab/projects/' + P.detail.id + '/folders', { method: 'POST', body: { name: name.trim(), parent_id: P.docFolder || null } });
+          kbTip('已新建文件夹');
+          P.docFolder = (r.data && r.data.id) || P.docFolder;
+          await refreshResources();
+        } catch (err) { kbTip(err.message, 'err'); }
+      });
+      right.querySelectorAll('[data-res-move]').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openMoveMenu(b, b.dataset.resMove);
+      }));
       right.querySelector('#collabKbMatch')?.addEventListener('click', () => {
         CollabDocTools.openKbMatch({
           listUrl: '/collab/projects/' + P.detail.id + '/kb-docs',
@@ -1484,6 +1522,76 @@
       });
       if (result === 'exists') kbTip('这个文件已在输入框中引用');
       else if (result === 'inserted') kbTip('已引用文件：' + name);
+    }
+
+    /* ---------- 项目文档目录浏览（v112） ---------- */
+    function folderChain(id) {
+      const byId = Object.fromEntries((P.folders || []).map((f) => [f.id, f]));
+      const chain = [];
+      let cur = id ? byId[id] : null;
+      while (cur && chain.length < 20) { chain.unshift(cur); cur = cur.parent_id ? byId[cur.parent_id] : null; }
+      return chain;
+    }
+    function folderPathText(id) {
+      return ['项目文档', ...folderChain(id).map((f) => f.name)].join(' / ');
+    }
+    function docsBrowser(g, project) {
+      const folders = P.folders || [];
+      if (P.docFolder && !folders.some((f) => f.id === P.docFolder)) P.docFolder = null;
+      const cur = P.docFolder || null;
+      const children = folders.filter((f) => (f.parent_id || null) === cur).sort((a, b) => (a.sort - b.sort) || a.name.localeCompare(b.name, 'zh-CN'));
+      const files = g.items.filter((r) => (r.folder_id || null) === cur);
+      // 子目录里（含下级）的文件数
+      const kids = {};
+      folders.forEach((f) => { (kids[f.parent_id || ''] = kids[f.parent_id || ''] || []).push(f.id); });
+      const countIn = (id) => g.items.filter((r) => r.folder_id === id).length + (kids[id] || []).reduce((n, k) => n + countIn(k), 0);
+      const chain = folderChain(cur);
+      const crumbs = [`<a data-folder-open="">项目文档</a>`, ...chain.map((f, i) => (i === chain.length - 1 ? `<b>${esc2(f.name)}</b>` : `<a data-folder-open="${esc2(f.id)}">${esc2(f.name)}</a>`))].join('<i>›</i>');
+      const folderIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h3.6l1.6 1.8h6.8a1.5 1.5 0 0 1 1.5 1.5v7.7a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z" fill="#5b9cf6"/></svg>';
+      const canEdit = Boolean(P.perms.can_upload);
+      return `<div class="collab-docs">
+        <div class="collab-docs-crumb">${cur ? `<a data-folder-open="${esc2(chain.length > 1 ? chain[chain.length - 2].id : '')}" class="collab-docs-back" title="返回上一级">‹</a>` : ''}${crumbs}</div>
+        ${children.map((f) => `<div class="collab-folder-row" data-folder-open="${esc2(f.id)}" title="${esc2(f.name)}">
+            <span class="collab-folder-ico">${folderIcon}</span><span class="collab-folder-name">${esc2(f.name)}</span>
+            <em>${countIn(f.id) || ''}</em>
+            ${canEdit && !f.is_default ? `<button class="collab-folder-act" data-folder-act="rename" data-fid="${esc2(f.id)}" title="重命名">✎</button><button class="collab-folder-act" data-folder-act="delete" data-fid="${esc2(f.id)}" title="删除空文件夹">×</button>` : ''}
+          </div>`).join('')}
+        ${files.map((r) => docRow(r, project)).join('')}
+        ${!children.length && !files.length ? `<div class="collab-res-empty">空文件夹${canEdit ? '，可点上方“上传”或“＋文件夹”' : ''}</div>` : ''}
+      </div>`;
+    }
+    function docRow(r, project) {
+      const group = { key: r.layer === 'project' ? 'project' : 'upload', title: '项目文档' };
+      const html = resourceRow(r, group, project);
+      const tag = r.layer === 'upload' ? `<span class="collab-doc-tag ${r.status === 'rejected' ? 'bad' : ''}">${r.status === 'rejected' ? '已驳回' : '待核准'}</span>` : '';
+      const move = P.perms.can_upload ? `<button class="collab-folder-act" data-res-move="${esc2(r.id)}" title="移动到其他目录">⇄</button>` : '';
+      return `<div class="collab-doc-wrap">${html}${tag}${move}</div>`;
+    }
+    function openMoveMenu(anchor, resId) {
+      document.querySelectorAll('.collab-move-pop').forEach((x) => x.remove());
+      const pop = document.createElement('div');
+      pop.className = 'collab-move-pop';
+      const rows = [{ id: '', label: '项目文档（根目录）', depth: 0 }];
+      const walk = (pid, depth) => (P.folders || []).filter((f) => (f.parent_id || null) === pid)
+        .sort((a, b) => (a.sort - b.sort) || a.name.localeCompare(b.name, 'zh-CN'))
+        .forEach((f) => { rows.push({ id: f.id, label: f.name, depth }); walk(f.id, depth + 1); });
+      walk(null, 1);
+      pop.innerHTML = `<div class="collab-move-title">移动到</div>${rows.map((r) => `<button data-to="${esc2(r.id)}" style="padding-left:${10 + r.depth * 14}px">${esc2(r.label)}</button>`).join('')}`;
+      document.body.appendChild(pop);
+      const rect = anchor.getBoundingClientRect();
+      pop.style.top = Math.min(rect.bottom + 4, window.innerHeight - 320) + 'px';
+      pop.style.left = Math.max(8, rect.right - 240) + 'px';
+      pop.querySelectorAll('[data-to]').forEach((b) => b.addEventListener('click', async () => {
+        pop.remove();
+        try {
+          await api('/collab/resources/' + resId + '/folder', { method: 'PATCH', body: { folder_id: b.dataset.to || null } });
+          kbTip('已移动');
+          await refreshResources();
+        } catch (err) { kbTip(err.message, 'err'); }
+      }));
+      setTimeout(() => document.addEventListener('click', function close(e) {
+        if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener('click', close); }
+      }), 0);
     }
 
     function resourceRow(r, group, project) {

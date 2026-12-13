@@ -126,3 +126,31 @@ test('首页工作台接口：管理员看到经营数字，财务看不到人�
   assert.ok(f.json.data.kpis);
   assert.equal(f.json.data.performance, undefined);
 });
+
+test('项目文档目录：默认 13 个目录，按名称归档旧文件，可建子目录、上传到目录、移动、删空目录', async () => {
+  await sql`INSERT INTO project_resources (project_id, layer, title, file_name, file_url, status)
+    VALUES (${ids.projectId}, 'upload', '第一次周会纪要', '周会纪要.docx', '/uploads/x.docx', 'pending')`;
+  let r = await api('GET', `/api/collab/projects/${ids.projectId}/folders`, adminToken);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const top = r.json.data.filter((f) => !f.parent_id);
+  assert.equal(top.length, 13);
+  assert.deepEqual([top[0].name, top[12].name], ['01.需求管理', 'AD.会议管理']);
+  const meeting = top.find((f) => f.name === 'AD.会议管理');
+  const [moved] = await sql`SELECT folder_id FROM project_resources WHERE title = '第一次周会纪要'`;
+  assert.equal(moved.folder_id, meeting.id);
+  const blueprint = top.find((f) => f.name === '02.蓝图方案');
+  r = await api('POST', `/api/collab/projects/${ids.projectId}/folders`, adminToken, { name: '主数据', parent_id: blueprint.id });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  const sub = r.json.data;
+  assert.equal((await api('POST', `/api/collab/projects/${ids.projectId}/folders`, adminToken, { name: '主数据', parent_id: blueprint.id })).status, 409);
+  r = await api('POST', `/api/collab/projects/${ids.projectId}/resources`, adminToken, { file_name: 'mdm.pptx', file_url: '/uploads/mdm.pptx', title: 'MDM 方案', folder_id: sub.id });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal(r.json.data.folder_id, sub.id);
+  assert.equal((await api('DELETE', `/api/collab/folders/${sub.id}`, adminToken)).status, 400);
+  assert.equal((await api('DELETE', `/api/collab/folders/${blueprint.id}`, adminToken)).status, 400);
+  r = await api('PATCH', `/api/collab/resources/${r.json.data.id}/folder`, adminToken, { folder_id: blueprint.id });
+  assert.equal(r.status, 200);
+  assert.equal((await api('DELETE', `/api/collab/folders/${sub.id}`, adminToken)).status, 200);
+  const res = await api('GET', `/api/collab/projects/${ids.projectId}/resources`, adminToken);
+  assert.equal(res.json.folders.length, 13);
+});

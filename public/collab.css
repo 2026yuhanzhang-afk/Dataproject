@@ -951,3 +951,28 @@ body .collab-doc-focus-icon.kb-focus-entry.gact-custom[data-gact] {
 .collab-bubble .asz-md table { font-size: 12.5px; }
 .collab-bubble .asz-md pre { max-width: 100%; overflow-x: auto; }
 .collab-bubble .asz-md .asz-table-wrap { max-width: 100%; }
+
+/* 项目文档目录（v112） */
+.collab-docs { margin-top: 6px; }
+.collab-docs-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: #8a94a6; padding: 4px 2px 8px; }
+.collab-docs-crumb a { color: #2f6fe4; cursor: pointer; }
+.collab-docs-crumb a:hover { text-decoration: underline; }
+.collab-docs-crumb b { color: #1f2a3d; font-weight: 600; }
+.collab-docs-crumb i { font-style: normal; color: #b7bfcc; }
+.collab-docs-back { display: inline-flex; width: 18px; height: 18px; align-items: center; justify-content: center; border-radius: 4px; background: #eef2f8; text-decoration: none !important; margin-right: 2px; font-size: 14px; }
+.collab-folder-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px; border-radius: 8px; cursor: pointer; }
+.collab-folder-row:hover { background: #f2f6fd; }
+.collab-folder-ico svg { width: 18px; height: 18px; display: block; }
+.collab-folder-name { flex: 1; min-width: 0; font-size: 13px; color: #1f2a3d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.collab-folder-row em { font-style: normal; font-size: 11px; color: #8a94a6; }
+.collab-folder-act { border: 0; background: none; color: #9aa4b5; cursor: pointer; font-size: 13px; padding: 0 3px; visibility: hidden; }
+.collab-folder-row:hover .collab-folder-act, .collab-doc-wrap:hover .collab-folder-act { visibility: visible; }
+.collab-folder-act:hover { color: #2f6fe4; }
+.collab-doc-wrap { display: flex; align-items: center; gap: 4px; }
+.collab-doc-wrap > :first-child { flex: 1; min-width: 0; }
+.collab-doc-tag { flex: none; font-size: 11px; color: #b5541b; background: #fdeee4; border-radius: 6px; padding: 0 6px; }
+.collab-doc-tag.bad { color: #c0392b; background: #fdecea; }
+.collab-move-pop { position: fixed; z-index: 3000; width: 240px; max-height: 320px; overflow-y: auto; background: #fff; border: 1px solid #e3e8ef; border-radius: 10px; box-shadow: 0 8px 24px rgba(20, 40, 80, .14); padding: 6px 0; }
+.collab-move-title { font-size: 12px; color: #8a94a6; padding: 4px 12px 6px; }
+.collab-move-pop button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.collab-move-pop button:hover { background: #f2f6fd; }
