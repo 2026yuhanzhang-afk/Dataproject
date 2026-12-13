@@ -45,3 +45,4 @@ deploy/bs/.env
 *.html.export
 /imports/
 综合运营工作台*.html
+scratch/

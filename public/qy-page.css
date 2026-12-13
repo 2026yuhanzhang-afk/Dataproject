@@ -146,3 +146,31 @@
 .qy-wb-legend { gap: 6px; } .qy-wb-legend i { margin: 0 0 0 10px; } .qy-wb-legend i:first-child { margin-left: 0; }
 .qy-wb-md-detail span { gap: 4px; } .qy-wb-md-detail i { margin: 0; }
 .qy-wb-table td:nth-child(8) { min-width: 120px; }
+
+/* 对话登记 · 问答式引导 */
+.qy-guide { display: flex; flex-direction: column; gap: 12px; max-width: 960px; }
+.qy-scenes { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.qy-scenes:empty { display: none; }
+.qy-scenes-label { width: 100%; font-size: 12px; color: var(--muted, #8a94a6); }
+.qy-scene { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 180px; padding: 10px 14px; border: 1px solid var(--line, #e3e8ef); border-radius: 10px; background: #fff; cursor: pointer; text-align: left; }
+.qy-scene:hover { border-color: var(--brand, #2f6fe4); background: var(--brand-soft, #eaf1fb); }
+.qy-scene b { font-size: 14px; }
+.qy-scene small { font-size: 12px; color: var(--muted, #8a94a6); }
+.qy-thread { min-height: 280px; max-height: 58vh; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.qy-msg { display: flex; flex-direction: column; max-width: 78%; }
+.qy-msg-bot { align-self: flex-start; }
+.qy-msg-me { align-self: flex-end; align-items: flex-end; }
+.qy-msg-bubble { padding: 9px 13px; border-radius: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+.qy-msg-bot .qy-msg-bubble { background: #f3f5f9; border-top-left-radius: 4px; }
+.qy-msg-me .qy-msg-bubble { background: var(--brand, #2f6fe4); color: #fff; border-top-right-radius: 4px; }
+.qy-typing .qy-msg-bubble { color: var(--muted, #8a94a6); letter-spacing: 2px; }
+.qy-filled { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.qy-filled span { font-size: 12px; background: #eef7f0; color: #2c6b3f; border-radius: 6px; padding: 2px 8px; }
+.qy-filled i { font-style: normal; color: #6b8f76; margin-right: 4px; }
+.qy-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.qy-chip { border: 1px solid var(--brand, #2f6fe4); color: var(--brand, #2f6fe4); background: #fff; border-radius: 16px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.qy-chip:hover { background: var(--brand-soft, #eaf1fb); }
+.qy-chip-ghost { border-style: dashed; border-color: #b8c2d3; color: #6b7686; }
+.qy-guide-form { align-self: stretch; margin: 4px 0; }
+.qy-guide-tip { font-size: 12px; color: #8a6d1f; background: #fdf6e3; border-radius: 6px; padding: 6px 10px; margin: 8px 0; }
+.qy-guide-input textarea { min-height: 52px; }

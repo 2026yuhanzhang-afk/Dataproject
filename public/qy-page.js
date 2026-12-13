@@ -153,38 +153,136 @@
   }
 
   /* ---------------- 对话登记 ---------------- */
+  // 对话登记：问答式引导。识别场景 → 逐项追问 → 下方出现预填表单 → 人审核后提交。
   async function pageChat(root) {
-    root.innerHTML = head('对话登记');
+    const st = { sid: null, busy: false };
+    root.innerHTML = head('对话登记', `${btn('restart', '重新开始', 'id="qyRestart"')}`);
     const body = document.createElement('div');
-    body.className = 'page-body qy-chat';
-    body.innerHTML = `<div class="card qy-input">
-        <textarea id="qyText" rows="3" placeholder="请输入"></textarea>
+    body.className = 'page-body qy-chat qy-guide';
+    body.innerHTML = `
+      <div class="qy-scenes" id="qyScenes"></div>
+      <div class="card qy-thread" id="qyThread"></div>
+      <div class="card qy-input qy-guide-input">
+        <textarea id="qyText" rows="2" placeholder="直接说要登记什么，比如“华东能源回款 30 万，今天到账”；回车发送，Shift+回车换行"></textarea>
         <div class="qy-input-bar">${btn('play', '发送', 'id="qySend"', 'btn')}</div>
-      </div><div id="qyFeed"></div>`;
+      </div>`;
     root.appendChild(body);
-    const feed = body.querySelector('#qyFeed');
-    const send = async () => {
-      const text = body.querySelector('#qyText').value.trim();
-      if (!text) return;
-      const bubble = document.createElement('div');
-      bubble.className = 'qy-bubble';
-      bubble.textContent = text;
-      feed.prepend(bubble);
-      try {
-        const r = await call('/qy/chat', { method: 'POST', body: { text } });
-        const slot = document.createElement('div');
-        bubble.after(slot);
-        if (r.kind === 'none') slot.innerHTML = `<div class="card qy-note">${esc(r.message)}</div>`;
-        else if (r.kind === 'draft') slot.appendChild(draftCard(r));
-        else slot.appendChild(proposalCard(r.proposal, {
-          display: r.display, candidates: r.candidates,
-          onChange: (p) => slot.replaceChildren(proposalCard(p)),
-        }));
-        body.querySelector('#qyText').value = '';
-      } catch (e) { tip(e.message, true); }
+    const thread = body.querySelector('#qyThread');
+    const input = body.querySelector('#qyText');
+    const scroll = () => { thread.scrollTop = thread.scrollHeight; };
+    const clearChips = () => thread.querySelectorAll('.qy-chips').forEach((c) => c.remove());
+    const say = (who, text) => {
+      const el = document.createElement('div');
+      el.className = `qy-msg qy-msg-${who}`;
+      el.innerHTML = `<div class="qy-msg-bubble">${esc(text)}</div>`;
+      thread.appendChild(el);
+      scroll();
+      return el;
     };
-    body.querySelector('#qySend').addEventListener('click', send);
-    body.querySelector('#qyText').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) send(); });
+    const filledLine = (filled) => (filled && filled.length
+      ? `<div class="qy-filled">${filled.map((f) => `<span><i>${esc(f.label)}</i>${esc(f.value)}</span>`).join('')}</div>` : '');
+
+    function formCard(r) {
+      const el = document.createElement('div');
+      el.className = 'card qy-card qy-draft qy-guide-form';
+      const cands = {};
+      el.innerHTML = `<div class="qy-card-head"><span class="qy-level qy-${r.form.risk_level}">${r.form.risk_level}</span><b>${esc(r.form.title)}</b>
+          <span class="tag">待审核</span><span class="qy-card-actions">${btn('save', '提交审核')}</span></div>
+        <div class="qy-guide-tip">以下内容根据对话自动填好，请逐项核对，可直接修改。${r.form.risk_level === 'L2' ? '提交后由有权限的人在确认中心确认才会生效。' : '提交后立即生效，24 小时内可撤销。'}</div>
+        <div class="qy-fields">${r.form.fields.map((f) => fieldInput(f, r.payload[f.key], r.display, cands, true)).join('')}</div>`;
+      bindRefSearch(el);
+      const save = el.querySelector('.qy-act[data-kind="save"]');
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        try {
+          const p = await call(`/qy/guide/${st.sid}/submit`, { method: 'POST', body: { payload: readFields(el) } });
+          const card = proposalCard(p, { onChange: (np) => card.replaceWith(proposalCard(np)) });
+          el.replaceWith(card);
+          say('bot', p.status === 'executed' ? `已登记完成（#${p.seq}）。还要登记别的吗？` : `已提交审核（#${p.seq}），等待确认。还要登记别的吗？`);
+          st.sid = null;
+          renderScenes(true);
+        } catch (e) { save.disabled = false; tip(e.message, true); }
+      });
+      return el;
+    }
+
+    function chipsEl(chips) {
+      const el = document.createElement('div');
+      el.className = 'qy-chips';
+      chips.forEach((c) => {
+        const b = document.createElement('button');
+        b.className = 'qy-chip';
+        b.textContent = c.label;
+        b.addEventListener('click', () => {
+          if (c.scene) turn({ scene: c.scene, text: c.label });
+          else if (c.pick) turn({ pick: c.pick });
+          else turn({ text: c.label });
+        });
+        el.appendChild(b);
+      });
+      return el;
+    }
+
+    function show(r) {
+      st.sid = r.session_id;
+      const m = say('bot', r.reply);
+      if (r.status === 'asking' && r.filled?.length) m.insertAdjacentHTML('beforeend', filledLine(r.filled));
+      if (r.chips?.length) { m.appendChild(chipsEl(r.chips)); }
+      if (r.status === 'asking') {
+        const f = document.createElement('button');
+        f.className = 'qy-chip qy-chip-ghost';
+        f.textContent = '剩下的直接填表';
+        f.addEventListener('click', () => turn({ action: 'form' }));
+        (m.querySelector('.qy-chips') || m.appendChild(Object.assign(document.createElement('div'), { className: 'qy-chips' }))).appendChild(f);
+      }
+      if (r.status === 'ready') { thread.appendChild(formCard(r)); }
+      renderScenes(!st.sid || r.status === 'choose');
+      scroll();
+      input.focus();
+    }
+
+    async function turn(req) {
+      if (st.busy) return;
+      st.busy = true;
+      clearChips();
+      if (req.text) say('me', req.text);
+      else if (req.pick) say('me', req.pick.label);
+      const wait = say('bot', '…');
+      wait.classList.add('qy-typing');
+      try {
+        const r = await call('/qy/guide', { method: 'POST', body: { session_id: st.sid, ...req } });
+        wait.remove();
+        show(r);
+      } catch (e) { wait.remove(); tip(e.message, true); }
+      st.busy = false;
+    }
+
+    function renderScenes(visible) {
+      const box = body.querySelector('#qyScenes');
+      box.innerHTML = visible ? `<span class="qy-scenes-label">选择登记类型</span>${(st.scenes || []).map((s) => `<button class="qy-scene" data-code="${esc(s.code)}" title="${esc(s.hint)}"><b>${esc(s.title)}</b><small>${esc(s.hint)}</small></button>`).join('')}` : '';
+      box.querySelectorAll('.qy-scene').forEach((b) => b.addEventListener('click', () => {
+        st.sid = null;
+        turn({ scene: b.dataset.code, text: b.querySelector('b').textContent, action: 'restart_scene' });
+      }));
+    }
+
+    const sendText = () => {
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      turn({ text });
+    };
+    body.querySelector('#qySend').addEventListener('click', sendText);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); }
+    });
+    root.querySelector('#qyRestart').addEventListener('click', () => { st.sid = null; thread.innerHTML = ''; greet(); });
+    function greet() {
+      say('bot', '你好，我是经营助理。要登记什么？点上面的类型开始，或者直接用一句话告诉我，我会一项项问你，最后生成表单给你审核。');
+      renderScenes(true);
+    }
+    try { st.scenes = await call('/qy/guide/scenes'); } catch { st.scenes = []; }
+    greet();
   }
 
   function draftCard(r) {
