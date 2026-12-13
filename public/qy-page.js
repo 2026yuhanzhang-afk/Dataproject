@@ -153,22 +153,31 @@
   }
 
   /* ---------------- 对话登记 ---------------- */
-  // 对话登记：问答式引导。识别场景 → 逐项追问 → 下方出现预填表单 → 人审核后提交。
+  // 对话登记：个人助理式三栏。左：历史对话；中：问答（逐项追问 → 预填表单 → 审核提交）；右：项目 / 回款 / 人员查询，点一下填进输入框。
   async function pageChat(root) {
-    const st = { sid: null, busy: false };
-    root.innerHTML = head('对话登记', `${btn('restart', '重新开始', 'id="qyRestart"')}`);
-    const body = document.createElement('div');
-    body.className = 'page-body qy-chat qy-guide';
-    body.innerHTML = `
-      <div class="qy-scenes" id="qyScenes"></div>
-      <div class="card qy-thread" id="qyThread"></div>
-      <div class="card qy-input qy-guide-input">
-        <textarea id="qyText" rows="2" placeholder="直接说要登记什么，比如“华东能源回款 30 万，今天到账”；回车发送，Shift+回车换行"></textarea>
-        <div class="qy-input-bar">${btn('play', '发送', 'id="qySend"', 'btn')}</div>
-      </div>`;
-    root.appendChild(body);
-    const thread = body.querySelector('#qyThread');
-    const input = body.querySelector('#qyText');
+    const st = { sid: null, busy: false, scenes: [], side: { projects: '', receipts: '', people: '' } };
+    root.innerHTML = '';
+    const wrap = document.createElement('div');
+    wrap.className = 'qy-gw';
+    wrap.innerHTML = `
+      <aside class="qy-gw-left">
+        <div class="qy-gw-brand"><b>对话登记</b><button class="qy-gw-new" id="qyNew" title="新对话">＋ 新对话</button></div>
+        <div class="qy-gw-sub">历史对话</div>
+        <div class="qy-gw-list" id="qySessions"></div>
+      </aside>
+      <section class="qy-gw-main">
+        <div class="qy-gw-head"><b id="qyTitle">新对话</b><span id="qyScene" class="qy-gw-scene"></span></div>
+        <div class="qy-thread" id="qyThread"></div>
+        <div class="qy-gw-input">
+          <div class="qy-scenes" id="qyScenes"></div>
+          <textarea id="qyText" rows="2" placeholder="直接说要登记什么，比如“华东能源回款 30 万，今天到账”。Enter 发送，Shift+Enter 换行；右侧列表点一下可填入"></textarea>
+          <div class="qy-input-bar"><button class="btn sm" id="qyForm" title="跳过剩余追问，直接出表单">直接填表</button>${btn('play', '发送', 'id="qySend"', 'btn')}</div>
+        </div>
+      </section>
+      <aside class="qy-gw-right" id="qySide"></aside>`;
+    root.appendChild(wrap);
+    const thread = wrap.querySelector('#qyThread');
+    const input = wrap.querySelector('#qyText');
     const scroll = () => { thread.scrollTop = thread.scrollHeight; };
     const clearChips = () => thread.querySelectorAll('.qy-chips').forEach((c) => c.remove());
     const say = (who, text) => {
@@ -181,29 +190,46 @@
     };
     const filledLine = (filled) => (filled && filled.length
       ? `<div class="qy-filled">${filled.map((f) => `<span><i>${esc(f.label)}</i>${esc(f.value)}</span>`).join('')}</div>` : '');
+    const insertText = (text) => {
+      const v = input.value;
+      const a = input.selectionStart ?? v.length;
+      const b = input.selectionEnd ?? v.length;
+      const pad = a > 0 && !/[\s，,]$/.test(v.slice(0, a)) ? ' ' : '';
+      input.value = v.slice(0, a) + pad + text + v.slice(b);
+      const pos = a + pad.length + text.length;
+      input.focus();
+      input.setSelectionRange(pos, pos);
+      try { navigator.clipboard?.writeText(text); } catch { /* 剪贴板不可用时只填入输入框 */ }
+    };
 
+    /* ---------- 中间：问答 ---------- */
     function formCard(r) {
       const el = document.createElement('div');
       el.className = 'card qy-card qy-draft qy-guide-form';
-      const cands = {};
       el.innerHTML = `<div class="qy-card-head"><span class="qy-level qy-${r.form.risk_level}">${r.form.risk_level}</span><b>${esc(r.form.title)}</b>
           <span class="tag">待审核</span><span class="qy-card-actions">${btn('save', '提交审核')}</span></div>
         <div class="qy-guide-tip">以下内容根据对话自动填好，请逐项核对，可直接修改。${r.form.risk_level === 'L2' ? '提交后由有权限的人在确认中心确认才会生效。' : '提交后立即生效，24 小时内可撤销。'}</div>
-        <div class="qy-fields">${r.form.fields.map((f) => fieldInput(f, r.payload[f.key], r.display, cands, true)).join('')}</div>`;
+        <div class="qy-fields">${r.form.fields.map((f) => fieldInput(f, r.payload[f.key], r.display, {}, true)).join('')}</div>`;
       bindRefSearch(el);
       const save = el.querySelector('.qy-act[data-kind="save"]');
       save.addEventListener('click', async () => {
         save.disabled = true;
         try {
           const p = await call(`/qy/guide/${st.sid}/submit`, { method: 'POST', body: { payload: readFields(el) } });
-          const card = proposalCard(p, { onChange: (np) => card.replaceWith(proposalCard(np)) });
-          el.replaceWith(card);
+          el.replaceWith(liveProposal(p));
           say('bot', p.status === 'executed' ? `已登记完成（#${p.seq}）。还要登记别的吗？` : `已提交审核（#${p.seq}），等待确认。还要登记别的吗？`);
           st.sid = null;
           renderScenes(true);
+          loadSessions();
+          refreshSide(r.form.code === 'receipt.register' ? 'receipts' : 'projects');
+          if (r.form.code !== 'receipt.register') refreshSide('receipts');
         } catch (e) { save.disabled = false; tip(e.message, true); }
       });
       return el;
+    }
+    function liveProposal(p) {
+      const card = proposalCard(p, { onChange: (np) => { card.replaceWith(liveProposal(np)); refreshSide('receipts'); refreshSide('projects'); } });
+      return card;
     }
 
     function chipsEl(chips) {
@@ -223,20 +249,20 @@
       return el;
     }
 
+    function setHead(scene, title) {
+      wrap.querySelector('#qyScene').textContent = scene?.title || '';
+      if (title) wrap.querySelector('#qyTitle').textContent = title;
+    }
+
     function show(r) {
       st.sid = r.session_id;
+      setHead(r.scene);
       const m = say('bot', r.reply);
       if (r.status === 'asking' && r.filled?.length) m.insertAdjacentHTML('beforeend', filledLine(r.filled));
-      if (r.chips?.length) { m.appendChild(chipsEl(r.chips)); }
-      if (r.status === 'asking') {
-        const f = document.createElement('button');
-        f.className = 'qy-chip qy-chip-ghost';
-        f.textContent = '剩下的直接填表';
-        f.addEventListener('click', () => turn({ action: 'form' }));
-        (m.querySelector('.qy-chips') || m.appendChild(Object.assign(document.createElement('div'), { className: 'qy-chips' }))).appendChild(f);
-      }
-      if (r.status === 'ready') { thread.appendChild(formCard(r)); }
-      renderScenes(!st.sid || r.status === 'choose');
+      if (r.chips?.length) m.appendChild(chipsEl(r.chips));
+      if (r.status === 'ready') thread.appendChild(formCard(r));
+      wrap.querySelector('#qyForm').style.display = r.status === 'asking' ? '' : 'none';
+      renderScenes(r.status === 'choose');
       scroll();
       input.focus();
     }
@@ -245,6 +271,7 @@
       if (st.busy) return;
       st.busy = true;
       clearChips();
+      const fresh = !st.sid;
       if (req.text) say('me', req.text);
       else if (req.pick) say('me', req.pick.label);
       const wait = say('bot', '…');
@@ -252,37 +279,142 @@
       try {
         const r = await call('/qy/guide', { method: 'POST', body: { session_id: st.sid, ...req } });
         wait.remove();
+        if (fresh && req.text) wrap.querySelector('#qyTitle').textContent = req.text.slice(0, 40);
         show(r);
+        if (fresh) loadSessions();
       } catch (e) { wait.remove(); tip(e.message, true); }
       st.busy = false;
     }
 
     function renderScenes(visible) {
-      const box = body.querySelector('#qyScenes');
-      box.innerHTML = visible ? `<span class="qy-scenes-label">选择登记类型</span>${(st.scenes || []).map((s) => `<button class="qy-scene" data-code="${esc(s.code)}" title="${esc(s.hint)}"><b>${esc(s.title)}</b><small>${esc(s.hint)}</small></button>`).join('')}` : '';
-      box.querySelectorAll('.qy-scene').forEach((b) => b.addEventListener('click', () => {
-        st.sid = null;
-        turn({ scene: b.dataset.code, text: b.querySelector('b').textContent, action: 'restart_scene' });
+      const box = wrap.querySelector('#qyScenes');
+      box.innerHTML = visible ? st.scenes.map((s) => `<button class="qy-chip" data-code="${esc(s.code)}" title="${esc(s.hint)}">${esc(s.title)}</button>`).join('') : '';
+      box.querySelectorAll('.qy-chip').forEach((b) => b.addEventListener('click', () => {
+        if (st.sid) { st.sid = null; }
+        turn({ scene: b.dataset.code, text: b.textContent });
       }));
     }
 
+    function greet() {
+      st.sid = null;
+      thread.innerHTML = '';
+      setHead(null, '新对话');
+      say('bot', '你好，我是经营助理。要登记什么？点下面的类型开始，或者直接用一句话告诉我，我会一项项问你，最后生成表单给你审核。右边可以查项目、回款和人员，点一下就填进输入框。');
+      wrap.querySelector('#qyForm').style.display = 'none';
+      renderScenes(true);
+      markActive();
+    }
+
+    /* ---------- 左侧：历史对话 ---------- */
+    const STATUS_TXT = { open: '进行中', ready: '待提交', submitted: '已提交' };
+    function markActive() {
+      wrap.querySelectorAll('.qy-gw-item').forEach((x) => x.classList.toggle('on', x.dataset.id === st.sid));
+    }
+    async function loadSessions() {
+      const box = wrap.querySelector('#qySessions');
+      let rows = [];
+      try { rows = await call('/qy/guide/sessions'); } catch { rows = []; }
+      box.innerHTML = rows.length ? rows.map((r) => `
+        <div class="qy-gw-item" data-id="${esc(r.id)}">
+          <div class="qy-gw-item-t">${esc(r.title)}</div>
+          <div class="qy-gw-item-s">${esc(r.scene || '未选类型')} · ${esc(STATUS_TXT[r.status] || r.status)} · ${esc(new Date(r.updated_at).toLocaleDateString('zh-CN', { month: 'numeric', day: 'numeric' }))}
+            <button class="qy-gw-del" title="删除">×</button></div>
+        </div>`).join('') : '<div class="qy-gw-empty">还没有对话</div>';
+      box.querySelectorAll('.qy-gw-item').forEach((el) => {
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('.qy-gw-del')) return;
+          openSession(el.dataset.id);
+        });
+        el.querySelector('.qy-gw-del').addEventListener('click', async () => {
+          try { await call(`/qy/guide/${el.dataset.id}`, { method: 'DELETE' }); } catch (e) { tip(e.message, true); return; }
+          if (st.sid === el.dataset.id) greet();
+          loadSessions();
+        });
+      });
+      markActive();
+    }
+    async function openSession(id) {
+      try {
+        const r = await call(`/qy/guide/${id}`);
+        thread.innerHTML = '';
+        st.sid = r.status === 'submitted' ? null : r.session_id;
+        const first = r.messages.find((m) => m.role === 'user');
+        setHead(r.scene, (first?.text || '对话').slice(0, 40));
+        r.messages.forEach((m) => say(m.role === 'user' ? 'me' : 'bot', m.text));
+        if (r.status === 'ready') thread.appendChild(formCard(r));
+        if (r.proposal_id) {
+          try { thread.appendChild(liveProposal(await call(`/qy/proposals/${r.proposal_id}`))); } catch { /* 提案可能已删 */ }
+        }
+        wrap.querySelector('#qyForm').style.display = r.status === 'open' && r.scene ? '' : 'none';
+        renderScenes(r.status === 'submitted' || !r.scene);
+        st.sid = r.status === 'submitted' ? null : r.session_id;
+        markActive();
+        wrap.querySelectorAll('.qy-gw-item').forEach((x) => x.classList.toggle('on', x.dataset.id === id));
+        scroll();
+      } catch (e) { tip(e.message, true); }
+    }
+
+    /* ---------- 右侧：查询栏 ---------- */
+    const SIDES = [
+      { kind: 'projects', title: '项目', ph: '搜项目、客户、负责人' },
+      { kind: 'receipts', title: '回款', ph: '搜合同编号、项目、客户' },
+      { kind: 'people', title: '人员', ph: '搜姓名' },
+    ];
+    const side = wrap.querySelector('#qySide');
+    side.innerHTML = SIDES.map((x) => `
+      <div class="qy-side-block" data-kind="${x.kind}">
+        <div class="qy-side-head"><b>${x.title}</b><span class="qy-side-n"></span>
+          <button class="qy-side-refresh" title="刷新">⟳</button></div>
+        <input class="qy-side-q" placeholder="${x.ph}" />
+        <div class="qy-side-list"><div class="qy-gw-empty">加载中…</div></div>
+      </div>`).join('');
+    const wanTxt = (v) => `${(Number(v || 0) / 10000).toLocaleString('zh-CN', { maximumFractionDigits: 2 })}万`;
+    async function refreshSide(kind) {
+      const blk = side.querySelector(`.qy-side-block[data-kind="${kind}"]`);
+      if (!blk) return;
+      const list = blk.querySelector('.qy-side-list');
+      let rows = [];
+      try { rows = await call(`/qy/guide/side/${kind}?q=${encodeURIComponent(st.side[kind] || '')}`); } catch (e) { list.innerHTML = `<div class="qy-gw-empty">${esc(e.message)}</div>`; return; }
+      blk.querySelector('.qy-side-n').textContent = rows.length >= 60 ? '60+' : String(rows.length);
+      list.innerHTML = rows.length ? rows.map((r) => `
+        <div class="qy-side-item" data-copy="${esc(r.copy)}" title="点击填入输入框：${esc(r.copy)}">
+          <div class="qy-side-t">${esc(r.title)}${r.tag ? `<span class="qy-side-tag ${r.tag === '未结清' ? 'warn' : ''}">${esc(r.tag)}</span>` : ''}</div>
+          ${r.sub ? `<div class="qy-side-s">${esc(r.sub)}</div>` : ''}
+          ${r.amounts ? `<div class="qy-side-m">合同 ${wanTxt(r.amounts.amount)} · 已回 ${wanTxt(r.amounts.paid)} · 可回 ${wanTxt(r.amounts.receivable)}${r.last_received ? ` · 最近 ${day(r.last_received)}` : ''}</div>` : ''}
+        </div>`).join('') : '<div class="qy-gw-empty">没有匹配</div>';
+      list.querySelectorAll('.qy-side-item').forEach((el) => el.addEventListener('click', () => {
+        insertText(el.dataset.copy);
+        el.classList.add('copied');
+        setTimeout(() => el.classList.remove('copied'), 700);
+      }));
+    }
+    side.querySelectorAll('.qy-side-block').forEach((blk) => {
+      const kind = blk.dataset.kind;
+      let t = null;
+      blk.querySelector('.qy-side-q').addEventListener('input', (e) => {
+        clearTimeout(t);
+        t = setTimeout(() => { st.side[kind] = e.target.value; refreshSide(kind); }, 250);
+      });
+      blk.querySelector('.qy-side-refresh').addEventListener('click', () => refreshSide(kind));
+    });
+
+    /* ---------- 输入 ---------- */
     const sendText = () => {
       const text = input.value.trim();
       if (!text) return;
       input.value = '';
       turn({ text });
     };
-    body.querySelector('#qySend').addEventListener('click', sendText);
+    wrap.querySelector('#qySend').addEventListener('click', sendText);
+    wrap.querySelector('#qyForm').addEventListener('click', () => turn({ action: 'form' }));
+    wrap.querySelector('#qyNew').addEventListener('click', greet);
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(); }
     });
-    root.querySelector('#qyRestart').addEventListener('click', () => { st.sid = null; thread.innerHTML = ''; greet(); });
-    function greet() {
-      say('bot', '你好，我是经营助理。要登记什么？点上面的类型开始，或者直接用一句话告诉我，我会一项项问你，最后生成表单给你审核。');
-      renderScenes(true);
-    }
     try { st.scenes = await call('/qy/guide/scenes'); } catch { st.scenes = []; }
     greet();
+    loadSessions();
+    SIDES.forEach((x) => refreshSide(x.kind));
   }
 
   function draftCard(r) {

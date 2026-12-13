@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshDatabase, makeUser, seedBasics } from './helpers.mjs';
-import { guideTurn, guideSubmit, detectScene, planFromText, parseJsonReply } from '../lib/qy/guide.js';
+import { guideTurn, guideSubmit, detectScene, planFromText, parseJsonReply, listSessions, getSession, sidePanel } from '../lib/qy/guide.js';
 import { confirmProposal } from '../lib/qy/proposals.js';
 
 let sql; let ids; let pm; let finance;
@@ -127,4 +127,36 @@ test('计划日期与基模回复解析', () => {
   assert.deepEqual(planFromText('3月5日到6月30日', now), { start: '2027-03-05', end: '2027-06-30' });
   assert.deepEqual(parseJsonReply('好的：```json\n{"name":"甲"}\n```'), { name: '甲' });
   assert.equal(parseJsonReply('没有'), null);
+});
+
+test('口语说法：收了一笔款 / 新客户签单带队进场', async () => {
+  assert.equal(detectScene('今天收了一笔款，中台互联的，100000'), 'receipt.register');
+  assert.equal(detectScene('我们跟一家新客户签了个80万的单子，做主数据治理，王五带队，下周进场'), 'project.register');
+  const r = await turn(finance, { text: '今天收了一笔款，华东能原的，100000' });
+  assert.equal(r.scene.code, 'receipt.register');
+  const f = Object.fromEntries(r.filled.map((x) => [x.key, x.value]));
+  assert.match(f.amount, /100,000/);
+  assert.equal(f.received_date, '2026-12-13');
+  const p = await turn(pm, { text: '我们跟一家新客户签了个80万的单子，做主数据治理，王五带队，下周进场' });
+  const g = Object.fromEntries(p.filled.map((x) => [x.key, x.value]));
+  assert.equal(g.name, '主数据治理');
+  assert.equal(g.pm_name, '王五');
+  assert.equal(g.stage, '进行中');
+  assert.equal(g.planned_start, '2026-12-14');
+  assert.equal(p.ask, 'company_name');
+});
+
+test('历史对话与右侧查询栏：只看本人会话，金额只给财务/管理层', async () => {
+  const mine = await listSessions(sql, pm);
+  assert.ok(mine.length >= 1);
+  assert.ok(!(await listSessions(sql, finance)).some((x) => mine.find((m) => m.id === x.id)));
+  const s = await getSession(sql, pm, mine[0].id);
+  assert.ok(s.messages.length >= 2);
+  await assert.rejects(getSession(sql, finance, mine[0].id), /不存在/);
+  const rf = await sidePanel(sql, finance, 'receipts', '华东');
+  assert.ok(rf[0].amounts && rf[0].copy === 'QY-2026-001');
+  const rp = await sidePanel(sql, pm, 'receipts', '华东');
+  assert.equal(rp[0].amounts, null);
+  assert.ok((await sidePanel(sql, pm, 'projects', '华东')).some((x) => x.copy === '华东能源数据治理一期'));
+  assert.ok((await sidePanel(sql, pm, 'people', '')).some((x) => x.title === '王PM'));
 });
