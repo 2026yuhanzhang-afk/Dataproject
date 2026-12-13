@@ -17,6 +17,8 @@ const { buildCollabSystem, liveAgentReply } = await import('../lib/collab-agent.
 const sql = postgres(process.env.DATABASE_URL, { max: 2, onnotice: () => {} });
 const [project] = await sql`SELECT p.id, p.name, p.stage, p.pm_name, co.full_name AS company_name FROM projects p
   LEFT JOIN companies co ON co.id = p.company_id WHERE p.biz_line = 'dg' AND p.stage = '进行中' ORDER BY p.updated_at DESC NULLS LAST LIMIT 1`;
+// 以超级管理员身份调用，Harness 才会拿到令牌去读台账（和真实用户在群里 @ Agent 一样）
+const [admin] = await sql`SELECT id FROM oa_users WHERE role = 'super_admin' AND status = 'active' ORDER BY created_at LIMIT 1`;
 const QUESTIONS = {
   ops: '这个项目合同额多少、已经回款多少、还能回多少？',
   diagnose: '这个项目做现状诊断，第一周应该先做哪几件事？',
@@ -34,7 +36,7 @@ for (const key of keys) {
   });
   const text = QUESTIONS[key] || '你是谁，能帮我做什么？';
   const t0 = Date.now();
-  const r = await liveAgentReply({ sql, userId: null, system, history: [], text, timeoutMs: 180000 });
+  const r = await liveAgentReply({ sql, userId: admin?.id || null, system, history: [], text, timeoutMs: 180000 });
   console.log(`\n【${def.name}】问：${text}  ${Date.now() - t0}ms  引擎：${r.engine?.label || '—'}${r.degraded ? '（降级）' : ''}`);
   console.log(r.content ? r.content.slice(0, 700) : `失败：${r.error}`);
 }
