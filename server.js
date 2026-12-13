@@ -401,12 +401,13 @@ const PERMISSIONS = {
   pm: { attendance: true, business_trip: true, outside: true, leave: true, seal: true, expense: true, weekly_report: true },
   finance: { attendance: true, business_trip: true, outside: true, leave: true, expense: true, weekly_report: true, approver: true },
   expert: { attendance: true, business_trip: true, outside: true, leave: true, expense: true, weekly_report: true },
+  admin_staff: { attendance: true, business_trip: true, outside: true, leave: true, seal: true, expense: true, weekly_report: true, weekly_meeting: true, approver: true },
 };
 const ROLE_LABELS = {
-  super_admin: '超级管理员', hr_admin: '行政人事经理', finance_cashier: '财务出纳', partner: '合伙人',
-  investment_manager: '投资经理', operation_manager: '运营经理',
+  super_admin: '系统管理员', management: '管理层', pm: '项目经理', consultant: '实施顾问', hr_admin: '人力资源',
+  admin_staff: '行政', finance: '财务', sales: '销售', expert: '专家',
+  finance_cashier: '财务出纳', partner: '合伙人', investment_manager: '投资经理', operation_manager: '运营经理',
   risk_manager: '风控经理', analyst: '分析师', intern: '实习生',
-  management: '管理层', sales: '销售', consultant: '顾问', pm: '项目经理', finance: '财务', expert: '专家',
 };
 // 新版权限（任务等）以权限设置为准；审批、流程等旧版权限继续沿用角色默认矩阵。
 function buildPermissions(role, config) {

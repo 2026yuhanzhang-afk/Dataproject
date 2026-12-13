@@ -26,8 +26,9 @@ const state = {
 const CATEGORY_LABELS = { pre_invest: '投前', post_invest: '投后', fundraising: '募资', general: '综合' };
 const STATUS_LABELS = { pending: '待审批', approved: '已通过', rejected: '已驳回', cancelled: '已撤回', withdrawn: '已撤回', normal: '正常', late: '迟到', early_leave: '早退', absent: '缺卡', missing: '缺卡' };
 const ROLE_LABELS = {
-  super_admin: '超级管理员', hr_admin: '行政人事经理', finance_cashier: '财务出纳', partner: '合伙人',
-  investment_manager: '投资经理', operation_manager: '运营经理',
+  super_admin: '系统管理员', management: '管理层', pm: '项目经理', consultant: '实施顾问', hr_admin: '人力资源',
+  admin_staff: '行政', finance: '财务', sales: '销售', expert: '专家',
+  finance_cashier: '财务出纳', partner: '合伙人', investment_manager: '投资经理', operation_manager: '运营经理',
   risk_manager: '风控经理', analyst: '分析师', intern: '实习生', applicant: '申请人本人',
 };
 const canEditWeeklyMeeting = () => Boolean(state.user && ['hr_admin', 'super_admin'].includes(state.user.role));
@@ -633,7 +634,7 @@ function renderLogin(err = '') {
       <div class="field"><label>密码</label><input id="password" type="password" autocomplete="current-password" placeholder="请输入密码" /></div>
       <div class="err" id="loginErr">${esc(err)}</div>
       <button class="btn block" type="submit" style="margin-top:12px">登录</button>
-      <p class="hint" style="margin-top:14px;text-align:center">账号由超级管理员 / 行政人事经理配置</p>
+      <p class="hint" style="margin-top:14px;text-align:center">账号由系统管理员 / 人力资源配置</p>
       <p class="hint" style="margin-top:6px;text-align:center">登录状态将保持 30 天，无需重复登录</p>
     </form>
   </div>`;
@@ -1468,7 +1469,7 @@ function renderPage() {
     history.replaceState(null, '', '#assistant');
   }
   if (window.PermissionSettings && state.user && !window.PermissionSettings.canAccessPage(state.page)) {
-    root.innerHTML = '<div class="page-body"><div class="card"><div class="empty">当前账号没有访问该页面的权限，请联系超级管理员在「账号设置 → 权限设置」中开放。</div></div></div>';
+    root.innerHTML = '<div class="page-body"><div class="card"><div class="empty">当前账号没有访问该页面的权限，请联系系统管理员在「账号设置 → 权限设置」中开放。</div></div></div>';
     return;
   }
   const pages = {
@@ -1758,7 +1759,7 @@ async function pageAttendance(root) {
     const rulePill = (r) => `<span class="att-my-rule-pill ${r.punch_type === 'check_in' ? 'in' : 'out'}"><b>${r.punch_type === 'check_in' ? '上班' : '下班'}</b>${esc(centerText(r))} · ${r.radius_meters} 米</span>`;
     const renderMapMeta = () => {
       if (!rules.length) {
-        $('#myMapMeta').innerHTML = '<span class="att-locate-status warn"><b>尚未加入打卡组</b>请联系行政人事经理在「考勤设置」中配置</span>';
+        $('#myMapMeta').innerHTML = '<span class="att-locate-status warn"><b>尚未加入打卡组</b>请联系人力资源在「考勤设置」中配置</span>';
         return;
       }
       $('#myMapMeta').innerHTML = `${rules.map(rulePill).join('')}<span class="att-locate-status" id="myLocStatus">正在获取定位…</span>`;
@@ -1811,7 +1812,7 @@ async function pageAttendance(root) {
       $('#punchIn').innerHTML = '上班打卡<small>未加入打卡组</small>';
       $('#punchOut').innerHTML = '下班打卡<small>未加入打卡组</small>';
       $('#myMap').innerHTML = '<div class="att-placeholder-map">尚未加入打卡组，地图范围不可用</div>';
-      $('#myMapSub').textContent = '请联系行政人事经理配置打卡组';
+      $('#myMapSub').textContent = '请联系人力资源配置打卡组';
       renderMapMeta();
       setLoc('尚未加入打卡组，暂不能打卡');
       return;
@@ -2701,7 +2702,7 @@ async function pageLeaveLegacy(root) {
       </div>
       ${needAlloc ? `<div class="card" id="leaveAllocCard">
         <h3>育儿假年度分配（${new Date().getFullYear()} 年）</h3>
-        <div class="hint" style="margin-bottom:10px">育儿假每年由行政人事经理按人分配；未分配的人员不能提交育儿假申请。</div>
+        <div class="hint" style="margin-bottom:10px">育儿假每年由人力资源按人分配；未分配的人员不能提交育儿假申请。</div>
         <div id="leaveAllocList">${alloc.data.length ? `<div class="table-wrap"><table><thead><tr><th>员工</th><th>账号类型</th><th>本年度分配天数</th><th>操作</th></tr></thead><tbody>
           ${alloc.data.map((a) => `<tr>
             <td>${esc(a.full_name)}<br><span class="hint">${esc(a.username || '')}</span></td>
@@ -2795,7 +2796,7 @@ async function pageLeaveLegacy(root) {
       }
       if (hasQuota) {
         if (code === 'childcare' && remaining <= 0) {
-          tip.innerHTML = '本年度育儿假尚未分配或余额为 0，请联系行政人事经理分配后再提交';
+          tip.innerHTML = '本年度育儿假尚未分配或余额为 0，请联系人力资源分配后再提交';
           $('#submitLeave').disabled = true;
           errEl.textContent = '';
           return;
@@ -3004,14 +3005,14 @@ async function pageLeaveGroupLegacy(root) {
         return;
       }
       if (ruleDisabled) {
-        tip.innerHTML = '<span style="color:#b3261e">该假期类型的额度规则已停用，不能继续申请；请联系行政人事经理。</span>';
+        tip.innerHTML = '<span style="color:#b3261e">该假期类型的额度规则已停用，不能继续申请；请联系人力资源。</span>';
         $('#submitLeave').disabled = true;
         errEl.textContent = '';
         return;
       }
       if (hasQuota) {
         if (code === 'childcare' && quotaMode === 'legacy' && remaining <= 0) {
-          tip.innerHTML = '本年度育儿假尚未分配或余额为 0，请联系行政人事经理分配后再提交';
+          tip.innerHTML = '本年度育儿假尚未分配或余额为 0，请联系人力资源分配后再提交';
           $('#submitLeave').disabled = true;
           errEl.textContent = '';
           return;
@@ -3786,7 +3787,7 @@ async function pageLeave(root) {
       const remaining = Number(q.remaining || 0);
       if (hasQuota) {
         if (code === 'childcare' && quotaMode === 'legacy' && remaining <= 0) {
-          tip.innerHTML = '本年度育儿假尚未分配或余额为 0，请联系行政人事经理分配后再提交';
+          tip.innerHTML = '本年度育儿假尚未分配或余额为 0，请联系人力资源分配后再提交';
           el('#lvSubmit').disabled = true;
           return;
         }
@@ -3798,7 +3799,7 @@ async function pageLeave(root) {
           el('#lvSubmit').disabled = false;
         }
       } else if (['annual', 'childcare'].includes(code)) {
-        tip.innerHTML = `<span class="is-error">${esc(opt?.textContent || '该假期')}尚未分配额度，请联系行政人事经理</span>`;
+        tip.innerHTML = `<span class="is-error">${esc(opt?.textContent || '该假期')}尚未分配额度，请联系人力资源</span>`;
         el('#lvSubmit').disabled = true;
       } else if (code === 'personal') {
         tip.textContent = '事假不设预设天数，无需提交证明材料';
@@ -7693,7 +7694,7 @@ function openMeetingModal(meeting) {
   const reminderDef = Number(meeting.reminder_minutes ?? 15);
   mask.innerHTML = `<div class="modal">
     <h3>调整周会时间</h3>
-    <div class="tip">修改后所有成员的日程会自动同步；周会时间仅行政人事经理可调整。</div>
+    <div class="tip">修改后所有成员的日程会自动同步；周会时间仅人力资源可调整。</div>
     <div class="form-grid">
       <div><label class="hint">开始时间</label><input id="mStart" type="datetime-local" value="${startLocal}" /></div>
       <div><label class="hint">结束时间</label><input id="mEnd" type="datetime-local" value="${endLocal}" /></div>
@@ -7770,7 +7771,7 @@ async function pageFlows(root) {
           <div><label class="hint">流程名称</label><input id="fName" placeholder="例如：用印两级审批" /></div>
           <div><label class="hint">审批节点（勾选顺序即为审批顺序）</label>
             <select id="fSteps" multiple size="5" style="height:auto">
-              <option value="hr_admin">行政人事经理</option>
+              <option value="hr_admin">人力资源</option>
               <option value="partner">合伙人</option>
               <option value="investment_manager">投资经理</option>
               <option value="operation_manager">运营经理</option>
@@ -7814,7 +7815,7 @@ function pageApply(root) {
   const body = document.createElement('div');
   body.className = 'page-body';
   const items = [
-    { key: 'makeup', label: '补卡', desc: '选择缺卡 / 异常打卡记录，行政人事经理审批', show: can('attendance'), icon: '⏱' },
+    { key: 'makeup', label: '补卡', desc: '选择缺卡 / 异常打卡记录，人力资源审批', show: can('attendance'), icon: '⏱' },
     { key: 'leave', label: '请假', desc: '年假 / 事假 / 病假 / 产假 / 婚假 / 丧假，按半天申请', show: can('leave'), icon: '☰' },
     { key: 'outside', label: '外出 / 居家办公', desc: '按半天选择时段，免除对应打卡义务', show: can('outside'), icon: '↗' },
     { key: 'trip', label: '出差', desc: '目的地可多条（省-市 + 访问对象）', show: can('business_trip'), icon: '✈' },
@@ -12936,7 +12937,7 @@ function setToastMsg(msg) {
 /* ---------------------------------------------------------------- 账号管理（详情/编辑弹窗） */
 const APPROVER_ROLES = [
   { key: 'partner', label: '合伙人' },
-  { key: 'hr_admin', label: '行政人事经理' },
+  { key: 'hr_admin', label: '人力资源' },
   { key: 'finance_cashier', label: '财务出纳' },
   { key: 'investment_manager', label: '投资经理' },
   { key: 'operation_manager', label: '运营经理' },
@@ -13069,7 +13070,7 @@ function filterUsers() {
     login: (a, b) => dateCmp(a.last_login_at, b.last_login_at),
   };
   list.sort(sorters[sort] || sorters.name);
-  // 超级管理员始终置顶
+  // 系统管理员始终置顶
   list.sort((a, b) => (b.role === 'super_admin') - (a.role === 'super_admin'));
   return list;
 }
@@ -13082,10 +13083,10 @@ async function loadUsersData() {
 async function pageUsersV2(root) {
   const canAdminAccounts = Boolean(state.user && state.user.permissions && state.user.permissions.account_admin);
   if (!canAdminAccounts) {
-    root.innerHTML = pageHead('账号管理', '仅超级管理员 / 行政人事经理可查看与配置账号', '');
+    root.innerHTML = pageHead('账号管理', '仅系统管理员 / 人力资源可查看与配置账号', '');
     const body = document.createElement('div');
     body.className = 'page-body';
-    body.innerHTML = '<div class="card"><div class="empty">当前账号无账号管理权限，请联系超级管理员或行政人事经理。</div></div>';
+    body.innerHTML = '<div class="card"><div class="empty">当前账号无账号管理权限，请联系系统管理员或人力资源。</div></div>';
     root.appendChild(body);
     return;
   }
@@ -13233,7 +13234,7 @@ function renderRows() {
         <div class="u-row-acts">
           ${iconAction('info', `data-detail="${u.id}"`, '查看账号详情')}
           ${u.role === 'super_admin'
-    ? iconAction('ban', '', '超级管理员账号不可停用', true)
+    ? iconAction('ban', '', '系统管理员账号不可停用', true)
     : iconAction(u.status === 'active' ? 'ban' : 'play', `data-toggle="${u.id}" data-status="${u.status}"`, u.status === 'active' ? '停用账号' : '启用账号')}
         </div>
       </td>
@@ -13492,7 +13493,7 @@ async function openUserModal(user, mode = 'view') {
       <div><label class="hint">账号</label><input id="mUsername" value="${isEdit ? esc(user.username) : ''}" ${isEdit ? 'disabled' : ''} placeholder="登录账号" /></div>
       <div><label class="hint">姓名</label><input id="mFullName" value="${isEdit ? esc(user.full_name) : ''}" placeholder="真实姓名" autocomplete="off" autocorrect="off" spellcheck="false" aria-autocomplete="none" /></div>
       <div><label class="hint">账号类型</label>
-        <select id="mRole" ${isSuperRow ? 'disabled title="超级管理员账号类型不可修改"' : ''}>${Object.entries(ROLE_LABELS).map(([k, v]) => `<option value="${k}" ${isEdit && user.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <select id="mRole" ${isSuperRow ? 'disabled title="系统管理员账号类型不可修改"' : ''}>${Object.entries(ROLE_LABELS).map(([k, v]) => `<option value="${k}" ${isEdit && user.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div><label class="hint">入职日期</label><input id="mHireDate" type="date" value="${esc(hireDateVal)}" /></div>
       <div><label class="hint">直属上级</label>
         <select id="mSupervisor">
@@ -14345,7 +14346,7 @@ function pageFrontier(root) {
   modulePage(root, {
     title: '前沿跟踪', desc: '硬科技创投前沿资讯：技术突破、创业项目、融资新闻',
     headline: '资讯雷达（待接入扫描引擎）',
-    text: '由超级管理员在 AI 管理后台配置优先扫描的网站列表，平台定时抓取并按赛道归类，形成每日前沿简报；可按赛道、关键词、时间筛选，并支持一键转入项目储备。',
+    text: '由系统管理员在 AI 管理后台配置优先扫描的网站列表，平台定时抓取并按赛道归类，形成每日前沿简报；可按赛道、关键词、时间筛选，并支持一键转入项目储备。',
     bullets: [
       '扫描源管理：网站在 AI 配置中维护（RSS / 网页抓取）',
       '每日简报：技术突破、新项目、融资事件三类卡片',
@@ -14361,7 +14362,7 @@ function pageScientists(root) {
   modulePage(root, {
     title: '科学家扫描', desc: '跟踪指定领域科学家的创业与产业化动态',
     headline: '科学家动态图谱',
-    text: '超级管理员在 AI 管理后台维护关注关键词（领域、机构、人名），平台定期检索论文、专利、任职与创业信息，形成科学家档案卡与创业时间线。',
+    text: '系统管理员在 AI 管理后台维护关注关键词（领域、机构、人名），平台定期检索论文、专利、任职与创业信息，形成科学家档案卡与创业时间线。',
     bullets: [
       '关键词与领域管理（AI 配置内维护）',
       '科学家档案：研究方向、代表成果、任职机构',
@@ -15327,7 +15328,7 @@ function pageCollabOps(root) {
 
 function pageAiConfig(root) {
   modulePage(root, {
-    title: 'AI 配置', desc: '超级管理员维护扫描源、关键词与 Agent 设置',
+    title: 'AI 配置', desc: '系统管理员维护扫描源、关键词与 Agent 设置',
     headline: 'AI 管理后台（稍后完善）',
     text: '前沿跟踪的优先扫描网站列表、科学家扫描的关键词、各专职 Agent 的模型与提示词都在这里维护。',
     bullets: ['扫描网站列表（可增删、设优先级）', '科学家扫描关键词', 'Agent 角色与模型配置', '调用配额与日志'],
@@ -17671,7 +17672,7 @@ const AIVESTOR_CLI_TOOLS = [
   { key: 'fund-read', name: '基金信息读取', type: 'read', permission: 'fund.view', command: 'fund list / fund get', desc: '查询基金、规模、投委与持仓概况。' },
   { key: 'company-read', name: '公司信息读取', type: 'read', permission: 'company.view', command: 'company list / company get', desc: '查询公司、工商信息与项目关联情况。' },
   { key: 'kb-search', name: '知识库检索', type: 'read', permission: 'kb.view', command: 'kb search / kb read', desc: '按关键词、分类、标签检索知识库文档与正文。' },
-  { key: 'kb-archive', name: '知识库资料归档建索引', type: 'admin', permission: 'kb.archive.confirm', command: 'kb archive preview / commit', desc: 'Agent 建议路径、名称、关键词与说明，超级管理员确认后入库建索引。' },
+  { key: 'kb-archive', name: '知识库资料归档建索引', type: 'admin', permission: 'kb.archive.confirm', command: 'kb archive preview / commit', desc: 'Agent 建议路径、名称、关键词与说明，系统管理员确认后入库建索引。' },
   { key: 'travel-read', name: '差旅订单查询', type: 'read', permission: 'travel.view', command: 'travel / travel-match', desc: '查询机票、高铁票、宾馆、滴滴打车订单，并与发票匹配。' },
   { key: 'travel-plan', name: '行程查询与规划', type: 'read', permission: 'travel.plan', command: 'travel-plan / travel-ctrip flight|train|hotel search', desc: '查询航班、高铁、酒店，并按机场/车站/酒店转场时间规划行程。' },
   { key: 'travel-book', name: '携程预订与扫码支付', type: 'command', permission: 'travel.book', command: 'travel-book --confirm 1 / travel-ctrip book --confirm 1', desc: '用户确认后向携程下单，返回支付二维码和手机支付链接，系统不代付。' },
@@ -18999,9 +19000,9 @@ async function pageAiTokens(root) {
   const fmtExact = (n) => (Number(n) || 0).toLocaleString('zh-CN');
   const fmtDay = (d) => String(d || '').slice(5).replace('-', '/');
   const roleLabel = (role) => ({
-    super_admin: '超级管理员', partner: '合伙人', investment_manager: '投资经理',
+    super_admin: '系统管理员', management: '管理层', pm: '项目经理', consultant: '实施顾问', admin_staff: '行政', sales: '销售', expert: '专家', partner: '合伙人', investment_manager: '投资经理',
     risk_manager: '风控经理', operation_manager: '运营经理', finance_cashier: '财务',
-    hr_admin: '人事', intern: '实习生',
+    hr_admin: '人力资源', intern: '实习生',
   }[role] || role || '成员');
 
   let allDaily = [];
@@ -20581,7 +20582,7 @@ async function kbOpenSubmit(item) {
   const d = kbDialog('', 620);
   d.title('申请归档（由知识库管理员 Agent 代归档）');
   d.body.innerHTML = `
-    <div class="hint" style="margin-bottom:10px">你提交后由 Agent 自动归类并给出建议，超级管理员确认后正式入库。归档时间与归档人会自动记录。</div>
+    <div class="hint" style="margin-bottom:10px">你提交后由 Agent 自动归类并给出建议，系统管理员确认后正式入库。归档时间与归档人会自动记录。</div>
     <label class="field"><span>标题</span><input class="in" id="sbTitle" value="${esc(item ? item.name.replace(/\.[^.]+$/, '') : '')}" /></label>
     <label class="field"><span>文件${item ? '（当前文件）' : ''}</span><input class="in" type="file" id="sbFile" /></label>
     <label class="field"><span>分类（可留空由 Agent 判断）</span><select class="in" id="sbCat"><option value="">自动判定</option></select></label>
@@ -20616,7 +20617,7 @@ async function kbOpenSubmit(item) {
     try {
       const r = await kbApi('/kb/submissions', { method: 'POST', body: fd });
       d.close();
-      kbTip(`已提交，Agent 判定为「${r.advice.category_path || r.advice.category}」，等待超级管理员确认。`);
+      kbTip(`已提交，Agent 判定为「${r.advice.category_path || r.advice.category}」，等待系统管理员确认。`);
     } catch (e) { kbTip(e.message, 'err'); }
   });
 }

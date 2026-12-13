@@ -8,7 +8,7 @@
   ];
   window.OPS_COLLAB_AGENTS = OPS_AGENTS;
   const ROLE_LABELS = {
-    super_admin: '超级管理员', hr_admin: '行政人事经理', finance_cashier: '财务出纳', partner: '合伙人',
+    super_admin: '系统管理员', management: '管理层', pm: '项目经理', consultant: '实施顾问', admin_staff: '行政', sales: '销售', expert: '专家', hr_admin: '人力资源', finance_cashier: '财务出纳', partner: '合伙人',
     investment_manager: '投资经理', operation_manager: '运营经理', risk_manager: '风控经理',
     analyst: '分析师', intern: '实习生',
   };

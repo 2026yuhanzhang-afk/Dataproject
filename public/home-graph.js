@@ -4,7 +4,7 @@
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
   const ROLE_LABELS = {
-    super_admin: '超级管理员', admin: '管理员', partner: '合伙人', investment_manager: '投资经理',
+    super_admin: '系统管理员', management: '管理层', pm: '项目经理', consultant: '实施顾问', admin_staff: '行政', sales: '销售', expert: '专家', admin: '管理员', partner: '合伙人', investment_manager: '投资经理',
     risk_manager: '风控经理', hr_admin: '人事管理员', finance: '财务', intern: '实习生',
     lp: '出资人', viewer: '访客',
   };

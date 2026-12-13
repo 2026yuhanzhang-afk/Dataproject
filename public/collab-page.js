@@ -50,22 +50,37 @@
   };
   const agentOf = (key) => AGENT_CATALOG.find((a) => a.key === key) || null;
   const ACCOUNT_GROUPS = [
+    ['super_admin', '系统管理员'],
+    ['management', '管理层'],
+    ['pm', '项目经理'],
+    ['consultant', '实施顾问'],
+    ['sales', '销售'],
+    ['expert', '专家'],
+    ['hr_admin', '人力资源'],
+    ['admin_staff', '行政'],
+    ['finance', '财务'],
     ['partner', '合伙人'],
     ['investment_manager', '投资经理'],
     ['risk_manager', '风控经理'],
     ['operation_manager', '运营经理'],
     ['analyst', '分析师'],
     ['intern', '实习生'],
-    ['super_admin', '超级管理员'],
-    ['hr_admin', '行政人事经理'],
     ['finance_cashier', '财务出纳'],
   ];
   const ACCOUNT_MEMBER_ROLE = {
+    super_admin: '项目负责人',
+    management: '项目负责人',
+    pm: '项目经理',
+    consultant: '实施顾问',
+    sales: '实施顾问',
+    expert: '实施顾问',
+    hr_admin: '实施顾问',
+    admin_staff: '实施顾问',
+    finance: '实施顾问',
     partner: '合伙人',
     investment_manager: '投资经理',
     risk_manager: '风控经理',
     operation_manager: '运营经理',
-    hr_admin: '运营经理',
     finance_cashier: '运营经理',
     analyst: '分析师',
     intern: '分析师',
@@ -644,7 +659,7 @@
             try {
               const res = await api(`/collab/projects/${P.activeId}/members`, {
                 method: 'POST',
-                body: { user_id: u.id, role: ACCOUNT_MEMBER_ROLE[u.role] || '投资经理' },
+                body: { user_id: u.id, role: ACCOUNT_MEMBER_ROLE[u.role] || '实施顾问' },
               });
               closePicker();
               apply(res.data);

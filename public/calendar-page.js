@@ -363,7 +363,7 @@
     mask.className = 'modal-mask';
     mask.innerHTML = `<div class="modal cal-modal">
       <h3>${isEdit ? '日程详情' : '新建日程'}${weekly ? ' · 公司周会' : locked ? ' · 已关联 OA 审批' : ''}</h3>
-      ${weekly ? `<div class="cal-detail-note">公司周会由行政人事经理统一维护，全体成员自动同步且只读。${event.editable ? '你可以在下方调整会议时间。' : '如需调整，请联系行政人事经理。'}</div>` : isEdit && locked ? `<div class="cal-detail-note">该日程由 OA 审批同步生成，审批状态：<span class="cal-status ${event.request_status || 'pending'}">${statusText[event.request_status] || '待审批'}</span>。审批单请在「审批中心」查看；此处可单独删除日程，不撤销审批。</div>` : ''}
+      ${weekly ? `<div class="cal-detail-note">公司周会由人力资源统一维护，全体成员自动同步且只读。${event.editable ? '你可以在下方调整会议时间。' : '如需调整，请联系人力资源。'}</div>` : isEdit && locked ? `<div class="cal-detail-note">该日程由 OA 审批同步生成，审批状态：<span class="cal-status ${event.request_status || 'pending'}">${statusText[event.request_status] || '待审批'}</span>。审批单请在「审批中心」查看；此处可单独删除日程，不撤销审批。</div>` : ''}
       <div class="cal-type-tabs">
         ${Object.entries(typeMeta).map(([k, v]) => `<button class="cal-type-tab ${k === evType ? 'on' : ''}" data-type="${k}" ${locked ? 'disabled' : ''}>${v.label}</button>`).join('')}
       </div>
