@@ -22,8 +22,15 @@ psql_su() { # 以超级用户执行 SQL（优先 peer 认证，不行再用投�
 }
 
 echo "== 1. 代码"
-if [ -d "$SRC/.git" ]; then git -C "$SRC" fetch --depth 50 origin main && git -C "$SRC" checkout -q main && git -C "$SRC" reset -q --hard origin/main
-else git clone --depth 50 "$REPO" "$SRC"; fi
+if [ -d "$SRC/.git" ]; then
+  ok=0
+  for i in 1 2 3 4; do
+    if git -C "$SRC" fetch --depth 50 origin main; then ok=1; break; fi
+    echo "  拉取失败，$((i * 5)) 秒后重试"; sleep $((i * 5))
+  done
+  [ "$ok" = 1 ] || { echo "!! 无法从 GitHub 拉取最新代码，已中止（线上保持原版本）"; exit 1; }
+  git -C "$SRC" checkout -q main && git -C "$SRC" reset -q --hard origin/main
+else git clone --depth 50 "$REPO" "$SRC" || { echo "!! 克隆失败，已中止"; exit 1; }; fi
 mkdir -p "$APP"
 rsync -a --delete \
   --exclude node_modules/ --exclude data/ --exclude uploads/ --exclude backups/ --exclude logs/ \
