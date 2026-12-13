@@ -23,7 +23,7 @@ before(async () => {
 });
 after(async () => { await sql?.end(); });
 
-test('基线 122 张表 + 新增 19 张 = 141（v112 加 project_folders）（含 schema_migrations）', async () => {
+test('基线 122 张表 + 新增 19 张 = 141（v112 加 project_folders，v113 只加列）（含 schema_migrations）', async () => {
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
   assert.equal(n, 141);
 });

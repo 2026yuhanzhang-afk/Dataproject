@@ -353,8 +353,9 @@
           <div class="collab-compose-box">
             <div class="collab-input" id="collabInput" contenteditable="${d.viewer && d.viewer.can_send_chat ? 'true' : 'false'}" role="textbox" aria-label="项目消息"
               data-placeholder="${d.viewer && d.viewer.can_send_chat ? '发消息给项目组，输入 @ 提及成员或 Agent' : '当前账号无发言权限'}"></div>
+            <div class="collab-attach-chips" id="collabAttachChips"></div>
             <div class="collab-compose-bar">
-              <button class="collab-tool" id="collabUploadBtn" title="上传资料到资源池" ${P.perms.can_upload ? '' : 'disabled'}>＋</button>
+              <button class="collab-tool" id="collabUploadBtn" title="添加附件，随消息发到对话里；@Agent 时会解析附件内容" ${d.viewer && d.viewer.can_send_chat ? '' : 'disabled'}>＋</button>
               <span class="collab-compose-hint">Enter 发送 · Shift + Enter 换行</span>
               <button class="collab-send" id="collabSendBtn" title="发送" ${d.viewer && d.viewer.can_send_chat ? '' : 'disabled'}>发送</button>
             </div>
@@ -796,7 +797,7 @@
           <div class="collab-msg-body">
             <div class="collab-msg-who"><b>${esc2(isMe ? '我' : m.sender_name)}</b>${isAgent ? '<em>Agent</em>' : ''}<small>${shortTime(m.created_at)}</small></div>
             <div class="collab-bubble-line">
-              <div class="collab-bubble" style="--sender:${color}">${formatContent(m.content, m.mentions, m.sender_type === 'agent')}</div>
+              <div class="collab-bubble" style="--sender:${color}">${formatContent(m.content, m.mentions, m.sender_type === 'agent')}${attachmentCards(m)}</div>
               ${canQuote && String(m.content || '').trim() && window.RefChip ? window.RefChip.quoteButton({ attrs: `data-quote-msg="${esc2(m.id)}"`, title: '引用这条对话' }) : ''}
             </div>
           </div>
@@ -808,12 +809,22 @@
           <div class="collab-msg-body">
             <div class="collab-msg-who"><b>Agent</b><em>Agent</em><small>处理中</small></div>
             <div class="collab-bubble-line">
-              <div class="collab-bubble" style="--sender:#2f7cf6">正在读项目台账并思考，通常 30–70 秒，请稍候…</div>
+              <div class="collab-bubble" style="--sender:#2f7cf6">正在读项目台账和附件并思考，通常 30–90 秒，请稍候…</div>
             </div>
           </div>
         </div>`;
       }
       box.scrollTop = box.scrollHeight;
+      box.querySelectorAll('[data-save-attach]').forEach((b) => b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        b.disabled = true;
+        try {
+          await api('/collab/messages/' + b.dataset.saveAttach + '/attachments/save', { method: 'POST', body: { file_url: b.dataset.url, folder_id: P.docFolder || null } });
+          kbTip(`已存入「${folderPathText(P.docFolder)}」，待核准`);
+          b.textContent = '已存入';
+          await refreshResources();
+        } catch (err) { b.disabled = false; kbTip(err.message, 'err'); }
+      }));
     }
 
     function renderQuick() {
@@ -881,6 +892,38 @@
       sel.addRange(range);
       input.focus();
       closeMentionPop();
+    }
+
+    /* ---------- 聊天附件（v113） ---------- */
+    function pendingAttachments() {
+      window.__collabPending = window.__collabPending || {};
+      const id = P.detail ? P.detail.id : '';
+      window.__collabPending[id] = window.__collabPending[id] || [];
+      return window.__collabPending[id];
+    }
+    const sizeText = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`);
+    function renderAttachChips() {
+      const box = q('#collabAttachChips');
+      if (!box) return;
+      const list = pendingAttachments();
+      box.innerHTML = list.map((a, i) => `<span class="collab-attach-chip ${a.uploading ? 'loading' : ''}" title="${esc2(a.file_name)}">
+          <i>${esc2((a.file_name.split('.').pop() || '').toUpperCase().slice(0, 4))}</i><b>${esc2(a.file_name)}</b><small>${a.uploading ? '上传中…' : sizeText(a.file_size)}</small>
+          ${a.uploading ? '' : `<button data-attach-del="${i}" title="移除">×</button>`}</span>`).join('');
+      box.querySelectorAll('[data-attach-del]').forEach((b) => b.addEventListener('click', () => {
+        list.splice(Number(b.dataset.attachDel), 1);
+        renderAttachChips();
+      }));
+    }
+    function attachmentCards(m) {
+      const list = Array.isArray(m.attachments) ? m.attachments : [];
+      if (!list.length) return '';
+      const canSave = Boolean(P.perms && P.perms.can_upload) && !String(m.id).startsWith('tmp-');
+      return `<div class="collab-msg-files">${list.map((a) => `<div class="collab-msg-file">
+          <i>${esc2((a.file_name.split('.').pop() || '').toUpperCase().slice(0, 4))}</i>
+          <a href="${esc2(a.file_url)}" target="_blank" rel="noopener" title="打开 ${esc2(a.file_name)}">${esc2(a.file_name)}</a>
+          <small>${sizeText(a.file_size)}</small>
+          ${canSave ? `<button data-save-attach="${esc2(m.id)}" data-url="${esc2(a.file_url)}" title="存入项目文档（当前目录：${esc2(folderPathText(P.docFolder))}）">存入项目文档</button>` : ''}
+        </div>`).join('')}</div>`;
     }
 
     function bindComposer() {
@@ -968,13 +1011,31 @@
         }
       });
       sendBtn.addEventListener('click', sendMessage);
-      q('#collabUploadBtn')?.addEventListener('click', () => { if (P.perms.can_upload) fileInput.click(); });
+      // 输入框的附件：先上传成聊天附件，发送时随消息一起发（不进项目文档）；资源池的“上传”按钮才进项目文档
+      q('#collabUploadBtn')?.addEventListener('click', () => { P.uploadTarget = 'chat'; fileInput.click(); });
+      renderAttachChips();
       fileInput.addEventListener('change', async () => {
         const files = [...fileInput.files];
         fileInput.value = '';
+        const target = P.uploadTarget || 'docs';
+        P.uploadTarget = '';
         if (!files.length || !P.detail) return;
         let n = 0;
         try {
+          if (target === 'chat') {
+            const list = pendingAttachments();
+            for (const f of files) {
+              if (f.size > 50 * 1024 * 1024) { kbTip(`${f.name} 超过 50MB，未添加`, 'err'); continue; }
+              list.push({ file_name: f.name, file_url: '', file_size: f.size, uploading: true });
+              renderAttachChips();
+              const up = await uploadFile(f);
+              const item = list.find((x) => x.uploading && x.file_name === f.name);
+              Object.assign(item, { file_url: up.file_url, uploading: false });
+              renderAttachChips();
+            }
+            q('#collabInput')?.focus();
+            return;
+          }
           for (const f of files) {
             const up = await uploadFile(f);
             await api('/collab/projects/' + P.detail.id + '/resources', { method: 'POST', body: {
@@ -985,7 +1046,10 @@
           kbTip(`${n} 份资料已上传到「${folderPathText(P.docFolder)}」，等待项目负责人核准`);
           await refreshResources();
           await refreshProjects();
-        } catch (err) { kbTip(err.message, 'err'); }
+        } catch (err) {
+          if (target === 'chat') { const list = pendingAttachments(); for (let i = list.length - 1; i >= 0; i -= 1) if (list[i].uploading) list.splice(i, 1); renderAttachChips(); }
+          kbTip(err.message, 'err');
+        }
       });
       document.addEventListener('click', function onDocClick(e) {
         if (!mentionOpen) return;
@@ -1009,21 +1073,25 @@
         ? String(window.RefChip.text(input, { excludeChips: false }) || '').replace(/\u00A0/g, ' ').trim()
         : String(input.innerText || '').replace(/\u00A0/g, ' ').trim();
       const mentions = chipMentions();
-      if (!text && !mentions.length) return;
+      const pending = pendingAttachments();
+      if (pending.some((a) => a.uploading)) { kbTip('附件还在上传，请稍候', 'err'); return; }
+      const attachments = pending.filter((a) => a.file_url).map((a) => ({ file_name: a.file_name, file_url: a.file_url, file_size: a.file_size }));
+      if (!text && !mentions.length && !attachments.length) return;
       P.busy = true;
       const btn = q('#collabSendBtn');
       btn.disabled = true;
       const askAgent = mentions.some((m) => m.type === 'agent');
       btn.textContent = askAgent ? 'Agent 思考中…' : '发送中';
       /* Agent 要跑模型 + 查台账，可能要 30–70 秒：先把用户这句话本地回显，再挂一个思考中占位 */
-      if (text) {
+      if (text || attachments.length) {
         P.messages.push({
           id: 'tmp-' + Date.now(),
           sender_type: 'user',
           sender_user_id: state.user.id,
           sender_name: state.user.full_name || '我',
-          content: text,
+          content: text || `发送了 ${attachments.length} 个附件`,
           mentions,
+          attachments,
           created_at: new Date().toISOString(),
         });
         P.waitingAgent = askAgent;
@@ -1032,7 +1100,9 @@
         closeMentionPopSafe();
       }
       try {
-        const d = await api('/collab/projects/' + P.detail.id + '/messages', { method: 'POST', body: { content: text, mentions } });
+        pending.splice(0, pending.length);
+        renderAttachChips();
+        const d = await api('/collab/projects/' + P.detail.id + '/messages', { method: 'POST', body: { content: text, mentions, attachments } });
         const incoming = d.data.messages || [];
         P.messages = P.messages.filter((m) => !String(m.id).startsWith('tmp-'));
         const known = new Set(P.messages.map((m) => m.id));
@@ -1042,7 +1112,10 @@
         renderMessages();
         if (d.data.artifact) await refreshResources();
         await refreshProjects();
-      } catch (e) { kbTip(e.message, 'err'); }
+      } catch (e) {
+        if (attachments.length && !pending.length) { pending.push(...attachments); renderAttachChips(); }
+        kbTip(e.message, 'err');
+      }
       finally {
         window[lockKey] = false;
         P.busy = false;
@@ -1341,7 +1414,7 @@
           },
         });
       }
-      right.querySelectorAll('[data-batch-upload]').forEach((b) => b.addEventListener('click', () => q('#collabFileInput')?.click()));
+      right.querySelectorAll('[data-batch-upload]').forEach((b) => b.addEventListener('click', () => { P.uploadTarget = 'docs'; q('#collabFileInput')?.click(); }));
       right.querySelectorAll('[data-folder-open]').forEach((b) => b.addEventListener('click', (e) => {
         if (e.target.closest('[data-folder-act]')) return;
         P.docFolder = b.dataset.folderOpen || null;

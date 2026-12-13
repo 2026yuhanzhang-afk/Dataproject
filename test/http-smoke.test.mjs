@@ -154,3 +154,23 @@ test('项目文档目录：默认 13 个目录，按名称归档旧文件，可�
   const res = await api('GET', `/api/collab/projects/${ids.projectId}/resources`, adminToken);
   assert.equal(res.json.folders.length, 13);
 });
+
+test('聊天附件：随消息发送并保存在消息上，可存入项目文档（不自动进项目文档）', async () => {
+  const fsm = await import('node:fs');
+  const name = `chat-${Date.now()}.txt`;
+  fsm.writeFileSync(path.join(root, 'uploads', name), '会议纪要：下周进场');
+  const before = await sql`SELECT count(*)::int AS n FROM project_resources WHERE project_id = ${ids.projectId} AND layer = 'upload'`;
+  let r = await api('POST', `/api/collab/projects/${ids.projectId}/messages`, adminToken, {
+    content: '', attachments: [{ file_name: '周会纪要.txt', file_url: `/uploads/${name}`, file_size: 30 }, { file_name: 'x', file_url: '/etc/passwd' }],
+  });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  const msg = r.json.data.messages[0];
+  assert.equal(msg.attachments.length, 1);
+  assert.equal(msg.content, '发送了 1 个附件');
+  const after = await sql`SELECT count(*)::int AS n FROM project_resources WHERE project_id = ${ids.projectId} AND layer = 'upload'`;
+  assert.equal(after[0].n, before[0].n);
+  r = await api('POST', `/api/collab/messages/${msg.id}/attachments/save`, adminToken, { file_url: `/uploads/${name}` });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  assert.equal((await api('POST', `/api/collab/messages/${msg.id}/attachments/save`, adminToken, { file_url: `/uploads/${name}` })).status, 409);
+  fsm.unlinkSync(path.join(root, 'uploads', name));
+});
