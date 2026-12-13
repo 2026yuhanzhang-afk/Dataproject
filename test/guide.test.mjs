@@ -2,7 +2,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { freshDatabase, makeUser, seedBasics } from './helpers.mjs';
-import { guideTurn, guideSubmit, detectScene } from '../lib/qy/guide.js';
+import { guideTurn, guideSubmit, detectScene, planFromText, parseJsonReply } from '../lib/qy/guide.js';
 import { confirmProposal } from '../lib/qy/proposals.js';
 
 let sql; let ids; let pm; let finance;
@@ -108,4 +108,23 @@ test('进度变更：项目名模糊匹配，可点选候选；会话只属于�
   await assert.rejects(guideSubmit(sql, finance, r.session_id, {}), /会话不存在/);
   const r2 = await turn(finance, { session_id: r.session_id, text: '50%' });
   assert.equal(r2.status, 'choose');
+});
+
+test('一句话说全：项目名、客户、未签合同、相对计划日期都能直接抽出', async () => {
+  const r = await turn(pm, { text: '帮我登记一个新项目，叫冒烟二号数据资产盘点，客户是西南制造，负责人李四，还没签合同，计划明年1月开始做3个月' });
+  const f = Object.fromEntries(r.filled.map((x) => [x.key, x.value]));
+  assert.equal(f.name, '冒烟二号数据资产盘点');
+  assert.equal(f.company_name, '西南制造股份有限公司');
+  assert.equal(f.pm_name, '李四');
+  assert.equal(f.stage, '合同前');
+  assert.equal(f.planned_start, '2027-01-01');
+  assert.equal(f.planned_end, '2027-03-31');
+  assert.equal(r.ask, 'plan_man_days');
+});
+
+test('计划日期与基模回复解析', () => {
+  assert.deepEqual(planFromText('下个月开始，周期半年', now), { start: '2027-01-01', end: '2027-06-30' });
+  assert.deepEqual(planFromText('3月5日到6月30日', now), { start: '2027-03-05', end: '2027-06-30' });
+  assert.deepEqual(parseJsonReply('好的：```json\n{"name":"甲"}\n```'), { name: '甲' });
+  assert.equal(parseJsonReply('没有'), null);
 });

@@ -12,6 +12,7 @@ if (fs.existsSync(envFile)) {
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
   }
 }
+process.env.QY_GUIDE_DEBUG ||= '1';
 const { guideTurn } = await import('../lib/qy/guide.js');
 const sql = postgres(process.env.DATABASE_URL, { max: 2, onnotice: () => {} });
 const [user] = await sql`SELECT id, username, full_name, role FROM oa_users WHERE role = 'super_admin' AND status = 'active' ORDER BY created_at LIMIT 1`;
