@@ -16175,7 +16175,7 @@ async function openProjectModal(project, presetCompany, opts = {}) {
     <div id="memberRows"></div>
     <div><button class="btn sm subtle" id="addMember" type="button">+ 添加成员</button></div>
     ${collab ? `<h3 style="margin-top:16px;font-size:14px">Agent 成员</h3>
-    <div class="hint" style="margin-bottom:6px">加入项目的 Agent 会出现在协同窗口头像栏，可被 @ 调用；知识库管理 Agent 默认加入并负责资料推荐。系统默认智能体不可加入，自定义智能体需先在 Agent 管理中启用。</div>
+    <div class="hint" style="margin-bottom:6px">加入项目的 Agent 会出现在协同窗口头像栏，可被 @ 调用；知识管家默认加入并负责资料推荐；合同前项目默认加售前顾问，进行中项目默认加交付域 Agent。系统默认智能体不可加入，自定义智能体需先在 Agent 管理中启用。</div>
     <div class="collab-agent-pick">${agentCatalog.map((a) => `<label class="collab-agent-option"><input type="checkbox" class="pfAgent" value="${a.key}" ${pickedAgents.has(a.key) ? 'checked' : ''} /><div><b>${esc(a.name)}</b><small>${esc(a.desc || a.role || '')}${a.custom ? ' · 自定义' : ''}${a.unavailable ? ' · 已停用' : ''}</small></div></label>`).join('')}</div>` : ''}
 
     <div id="postFields" style="display:${initPipe === 'post' ? 'block' : 'none'};margin-top:14px">

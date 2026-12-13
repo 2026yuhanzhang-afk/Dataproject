@@ -1,10 +1,9 @@
 /* 项目团队协同 —— 三栏协作窗口 */
 (function () {
+  // 兜底列表（正常从 /api/collab/agents 取，定义见 lib/qy/agents.js）
   const BASE_AGENT_CATALOG = [
-    { key: 'kb', name: '知识库管理 Agent', role: '文档检索与归档', color: '#2f7cf6', icon: '◈', avatar: '/uploads/avatars/agent-kb.jpg', desc: '从公共知识库推荐资料，整理引用与归档建议' },
-    { key: 'research', name: '投研分析 Agent', role: '行业与公司研究', color: '#7c5cff', icon: '✦', avatar: '/uploads/avatars/agent-research.jpg', desc: '提炼行业格局、竞品对比与投资逻辑' },
-    { key: 'finance', name: '财务尽调 Agent', role: '财务与模型分析', color: '#16a085', icon: '▤', avatar: '/uploads/avatars/agent-finance.jpg', desc: '检查财务模型、收入质量与估值假设' },
-    { key: 'legal', name: '法务合规 Agent', role: '协议与合规', color: '#e08c2b', icon: '§', avatar: '/uploads/avatars/agent-legal.jpg', desc: '提示 NDA、条款风险与合规材料清单' },
+    { key: 'kb', name: '知识管家', role: '文档检索、知识卡与方法论', color: '#2f7cf6', icon: '◈', avatar: '', desc: '从知识库推荐资料、提炼知识卡、沉淀项目铁律与口径' },
+    { key: 'general', name: '通用助手', role: '项目通用问答', color: '#5b7cfa', icon: '✦', avatar: '', desc: '回答项目里的一般问题，整理纪要、周报与待办' },
   ];
   let AGENT_CATALOG = [...BASE_AGENT_CATALOG];
   window.COLLAB_AGENTS = AGENT_CATALOG;
@@ -1272,7 +1271,7 @@
       /* 重新匹配用环形箭头，走 inline SVG（OA_LIST_ICONS 里没有 refresh） */
       const rematchIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 10a6.2 6.2 0 1 1-1.9-4.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M16.4 3.6v3.9h-3.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
       const groups = [
-        { key: 'kb', title: '知识库文档', desc: '知识库管理 Agent 自动推荐', color: '#2f7cf6', icon: '◈', items: P.resources.filter((r) => r.layer === 'kb') },
+        { key: 'kb', title: '知识库文档', desc: '知识管家自动推荐', color: '#2f7cf6', icon: '◈', items: P.resources.filter((r) => r.layer === 'kb') },
         { key: 'project', title: '项目文档', desc: '已核准归档的资料', color: '#16a085', icon: '▤', items: P.resources.filter((r) => r.layer === 'project' && r.status === 'approved') },
         { key: 'upload', title: '上传文档', desc: '待核准 / 未归档', color: '#e08c2b', icon: '⇧', items: P.resources.filter((r) => r.layer === 'upload') },
         { key: 'artifact', title: '产物文件', desc: '本项目 Agent 生产', color: '#7c5cff', icon: '✦', items: P.resources.filter((r) => r.layer === 'artifact') },
