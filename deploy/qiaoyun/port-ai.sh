@@ -12,7 +12,7 @@ QY_DSH_PORT=${QY_DSH_PORT:-3082}
 
 envval() { # envval KEY FILE —— 只读取，不回显
   [ -f "$2" ] || return 0
-  grep -E "^[[:space:]]*$1[[:space:]]*=" "$2" | tail -1 | sed -E 's/^[^=]+=[[:space:]]*//; s/^["'"'"']//; s/["'"'"'][[:space:]]*$//'
+  { grep -E "^[[:space:]]*$1[[:space:]]*=" "$2" || true; } | tail -1 | sed -E 's/^[^=]+=[[:space:]]*//; s/^["'"'"']//; s/["'"'"'][[:space:]]*$//' || true
 }
 
 echo "== 1. 本系统配置（.env 只追加缺失项）"

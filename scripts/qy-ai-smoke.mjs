@@ -33,7 +33,7 @@ try {
   if (m && modelApiKey(m)) {
     const t = Date.now();
     const r = await chatCompletion({ baseUrl: m.base_url, apiKey: modelApiKey(m), model: m.model_id,
-      messages: [{ role: 'user', content: '只回复两个字：正常' }], temperature: 0, maxTokens: 20 });
+      messages: [{ role: 'user', content: '只回复两个字：正常' }], temperature: 0, maxTokens: 800 }); // 推理模型需要足够的 token 才会输出正文
     out.model = { ok: true, name: m.name, ms: Date.now() - t, reply: String(r.content || r || '').slice(0, 60) };
   } else out.model = { ok: false, reason: '没有启用且带 Key 的基模' };
 } catch (e) {
