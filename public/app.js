@@ -1484,7 +1484,7 @@ function renderPage() {
     'mobile-pipeline': (r) => pageMobileHub(r, '管线', '管线', '项目、公司、基金与投资人'),
     'mobile-process': (r) => pageMobileHub(r, '流程', '流程', '考勤、审批与日常办公流程'),
     'collab-project': pageCollabProject, 'collab-meeting': pageCollabMeeting, 'collab-fund': pageCollabFund, 'collab-ops': pageCollabOps, 'collab-poll': pageCollabPoll,
-    projects: pageProjects, companies: pageCompanies, 'fund-management': pageFundManagement, 'investor-management': pageInvestorManagement, 'project-detail': pageProjectDetail, knowledge: pageKnowledge,
+    projects: pageProjects, companies: pageCompanies, 'fund-management': pageFundManagement, 'investor-management': pageInvestorManagement, 'project-detail': pageProjectDetail, knowledge: (r) => (window.renderKbLibs ? window.renderKbLibs(r) : pageKnowledge(r)),
     industry: pageIndustryConfig,
     sysadmin: pageSysadmin,
     'collab-engine': pageCollabEngine,

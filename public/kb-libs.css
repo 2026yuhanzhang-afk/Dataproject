@@ -1,0 +1,64 @@
+/* 团队知识库 · 目录管理（v114） */
+.kbl { padding: 20px 28px 40px; max-width: 1360px; margin: 0 auto; }
+.kbl-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.kbl-top h2 { margin: 0; font-size: 20px; font-weight: 700; color: #1f2733; }
+.kbl-crumbs { display: flex; align-items: center; gap: 8px; font-size: 16px; min-width: 0; flex-wrap: wrap; }
+.kbl-crumbs a { color: #3b6ff5; text-decoration: none; }
+.kbl-crumbs a:hover { text-decoration: underline; }
+.kbl-crumbs span { color: #a3acb9; }
+.kbl-crumbs b { color: #1f2733; font-weight: 700; }
+.kbl-search { display: flex; align-items: center; gap: 8px; border: 1px solid #dfe4ec; border-radius: 10px; padding: 7px 12px; background: #fff; width: 260px; }
+.kbl-search input { border: 0; outline: 0; flex: 1; font-size: 14px; background: transparent; }
+.kbl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 22px; }
+.kbl-card { position: relative; background: #f7f8fc; border-radius: 4px 14px 14px 14px; padding: 22px 24px 18px; min-height: 210px; cursor: pointer;
+  border: 1px solid #edf0f6; transition: box-shadow .15s, transform .15s; margin-top: 12px; }
+.kbl-card::before { content: ''; position: absolute; left: -1px; top: -12px; width: 110px; height: 14px; border-radius: 10px 18px 0 0; background: inherit;
+  border: 1px solid #edf0f6; border-bottom: 0; clip-path: polygon(0 0, 82% 0, 100% 100%, 0 100%); }
+.kbl-card:hover { box-shadow: 0 8px 24px rgba(31, 39, 51, .08); transform: translateY(-1px); }
+.kbl-card header { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.kbl-card header b { font-size: 17px; color: #1f2733; flex: 1; }
+.kbl-card header em { font-style: normal; font-size: 12px; color: #8a93a2; background: #fff; border-radius: 10px; padding: 1px 8px; }
+.kbl-ico { width: 46px; height: 46px; border-radius: 10px; display: grid; place-items: center; font-size: 24px; background: #e8efff; }
+.c-green .kbl-ico { background: #e3f5ea; } .c-violet .kbl-ico { background: #ece8ff; } .c-blue .kbl-ico { background: #e4edff; }
+.c-amber .kbl-ico { background: #fff3d6; } .c-orange .kbl-ico { background: #ffeedd; } .c-sky .kbl-ico { background: #e0f2ff; } .c-purple .kbl-ico { background: #f0e6ff; }
+.c-blue::before { background: #eef3ff; } .c-sky::before { background: #ebf6ff; } .c-green::before { background: #eaf7ef; } .c-violet::before { background: #f1eeff; } .c-amber::before { background: #fff6e2; } .c-orange::before { background: #fff1e5; } .c-purple::before { background: #f5eeff; }
+.kbl-card ul { list-style: none; margin: 0; padding: 0; }
+.kbl-card li { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; color: #38465a; border-radius: 6px; }
+.kbl-card li::before { content: '•'; color: #b6bdc9; }
+.kbl-card li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kbl-card li time { color: #9aa3b1; font-size: 13px; flex: none; }
+.kbl-card li:hover span { color: #3b6ff5; }
+.kbl-card-empty { color: #a3acb9; text-align: center; padding: 42px 0; font-size: 15px; letter-spacing: 1px; }
+.kbl-card-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #5b6575; }
+.kbl-card-add span { font-size: 30px; font-weight: 300; }
+.kbl-card-add b { font-weight: 500; font-size: 15px; }
+.kbl-tools { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.kbl-tools-note { color: #8a93a2; font-size: 13px; margin-left: 6px; }
+.kbl-list { background: #fff; border: 1px solid #edf0f6; border-radius: 12px; min-height: 200px; }
+.kbl-list.is-drop { outline: 2px dashed #3b6ff5; outline-offset: -6px; background: #f5f8ff; }
+.kbl-row { display: grid; grid-template-columns: 32px minmax(0, 1fr) 200px 90px 110px; align-items: center; gap: 10px; padding: 11px 18px;
+  border-bottom: 1px solid #f1f3f7; cursor: pointer; font-size: 14px; }
+.kbl-row:last-child { border-bottom: 0; }
+.kbl-row:hover { background: #f7f9fd; }
+.kbl-row-ico { font-size: 20px; }
+.kbl-row-name { color: #1f2733; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kbl-row-name small { color: #a3acb9; margin-left: 2px; }
+.kbl-dir .kbl-row-name { font-weight: 600; }
+.kbl-row-meta { color: #8a93a2; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kbl-row-act { display: flex; gap: 4px; justify-content: flex-end; opacity: .0; transition: opacity .12s; }
+.kbl-row:hover .kbl-row-act { opacity: 1; }
+.kbl-row-act button, .kbl-row-act a { border: 0; background: #eef2f8; color: #4a5566; border-radius: 6px; width: 28px; height: 28px; display: grid; place-items: center;
+  cursor: pointer; text-decoration: none; font-size: 14px; }
+.kbl-row-act button:hover, .kbl-row-act a:hover { background: #dfe7f5; }
+.kbl-empty, .kbl-loading { color: #8a93a2; text-align: center; padding: 60px 0; font-size: 14px; }
+.kbl-move { position: fixed; z-index: 1000; width: 280px; max-height: 330px; overflow: auto; background: #fff; border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(20, 30, 50, .18); padding: 6px 0; }
+.kbl-move-head { font-size: 12px; color: #8a93a2; padding: 6px 12px; }
+.kbl-move button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 12px; font-size: 13px; cursor: pointer; color: #1f2733; }
+.kbl-move button:hover:not(:disabled) { background: #f1f5fd; }
+.kbl-move button:disabled { color: #b6bdc9; cursor: default; }
+.kbl-viewer-mask { position: fixed; inset: 0; z-index: 900; background: rgba(15, 22, 35, .45); display: flex; align-items: center; justify-content: center; }
+.kbl-viewer-mask[hidden] { display: none; }
+.kbl-viewer { width: min(1100px, 94vw); height: 88vh; background: #fff; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+.kbl-viewer-body { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+@media (max-width: 760px) { .kbl { padding: 14px; } .kbl-search { width: 160px; } .kbl-row { grid-template-columns: 28px minmax(0, 1fr) 80px; } .kbl-row > .kbl-row-meta:nth-of-type(4), .kbl-row-act { display: none; } }

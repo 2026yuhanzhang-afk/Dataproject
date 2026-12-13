@@ -15,6 +15,7 @@ import { extractDocx, extractXlsx, extractPptx, parseDrawio } from './lib/kb-ext
 import registerMail from './lib/mail.js';
 import registerMessages from './lib/messages.js';
 import registerKb from './lib/kb.js';
+import registerKbLibs from './lib/kb-libs.js';
 import registerAssistant from './lib/assistant.js';
 import registerCollab from './lib/collab.js';
 import registerCollabEngine from './lib/collab-engine.js';
@@ -6808,6 +6809,7 @@ app.get('/api/org-graph', auth, wrap(async (req, res) => {
 
 /* ---------------------------------------------------------------- 公共知识库（数据库存储） */
 registerKb(app, { sql, auth, wrap, dataDir, uploadDir, extractDocx, extractXlsx, extractPptx });
+registerKbLibs(app, { sql, auth, wrap, dataDir, extractDocx, extractXlsx, extractPptx });
 
 /* ---------------------------------------------------------------- AI 管理 */
 const AI_TABLES = { models: 'ai_models', mcp: 'ai_mcp_servers', skills: 'ai_skills', agents: 'ai_agents', tools: 'ai_tools', a2a: 'ai_a2a_agents', harnesses: 'ai_harness_connections' };
