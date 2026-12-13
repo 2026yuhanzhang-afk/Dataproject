@@ -115,3 +115,14 @@ test('前端页面可访问且引入了新系统脚本', async () => {
   const js = await fetch(base + '/qy-page.js');
   assert.equal(js.status, 200);
 });
+
+test('首页工作台接口：管理员看到经营数字，财务看不到人员业绩', async () => {
+  const html = await (await fetch(base + '/')).text();
+  assert.match(html, /qy-workbench\.js\?v=\d+/);
+  const a = await api('GET', '/api/qy/workbench', adminToken);
+  assert.equal(a.status, 200);
+  assert.ok(a.json.data.kpis && Array.isArray(a.json.data.ledger) && Array.isArray(a.json.data.years));
+  const f = await api('GET', '/api/qy/workbench', financeToken);
+  assert.ok(f.json.data.kpis);
+  assert.equal(f.json.data.performance, undefined);
+});

@@ -1472,7 +1472,7 @@ function renderPage() {
     return;
   }
   const pages = {
-    home: pageHomePlatform, attendance: pageAttendance, leave: pageLeave, outside: pageOutside,
+    home: QY_HIDE_INVEST ? (r) => window.renderQyWorkbench(r) : pageHomePlatform, attendance: pageAttendance, leave: pageLeave, outside: pageOutside,
     trip: pageTrip, expense: pageExpense, seal: pageSeal, approvals: pageApprovalsNew,
     general: pageGeneralApproval,
     weekly: pageWeekly, meeting: pageMeeting, rules: pageAttendanceSettings, 'attendance-settings': pageAttendanceSettings, 'expense-settings': pageExpenseSettings,

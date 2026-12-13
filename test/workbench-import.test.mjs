@@ -61,3 +61,44 @@ test('导入合同、项目、年度损益、人天、业绩；重复导入幂�
   const [ys] = await sql`SELECT targets FROM biz_year_summary WHERE year = 2025`;
   assert.equal(ys.targets.revenuePass, 600);
 });
+
+test('首页工作台：数字实时计算，回款与收入变化后随之更新，并按角色裁剪', async () => {
+  const { workbench } = await import('../lib/qy/workbench.js');
+  const s2 = JSON.parse(JSON.stringify(states));
+  s2[2026].kpis = { expenseInternal: 50000 };
+  s2[2026].annualTargets = { revenuePass: 60, revenueStretch: 80, netRate: 30, perCapita: 35, perCapitaHeadcount: 2 };
+  s2[2026].performance = [{ seq: 1, name: '张三', salaryWeight: 80, m: { t1: 20, t2: 15, weight: 50 }, c: { t1: 10, t2: 5, weight: 50 },
+    allocDetail: [{ code: 'P-1', name: '甲公司主数据项目', m: 150000, c: 30000, total: 180000, projTotal: 300000 }] }];
+  await importWorkbench(sql, s2);
+  const admin = { role: 'super_admin', full_name: '管理员' };
+  let d = await workbench(sql, admin, 2026);
+  assert.equal(d.kpis.revenue, 300000);
+  assert.equal(d.kpis.expense, 50000, '项目费用 0 + 内部费用 5 万');
+  assert.equal(d.kpis.contractAmount, 500000);
+  assert.equal(d.kpis.paid, 200000);
+  assert.equal(d.kpis.receivable, 100000);
+  const zs = d.performance.find((p) => p.name === '张三');
+  assert.equal(zs.actualM, 15);
+  assert.equal(zs.actualC, 3);
+  assert.equal(zs.achieveM, 75);
+  assert.equal(d.ledger.find((r) => r.project_code === 'P-1').stage, '进行中');
+
+  // 登记一笔 12 万回款：先冲减可回款 10 万，再冲减待回款 2 万
+  const [c] = await sql`SELECT id FROM contracts WHERE contract_no = 'HT-1'`;
+  await sql`INSERT INTO receipts (contract_id, amount, received_date) VALUES (${c.id}, 120000, '2026-12-01')`;
+  // 项目收入调整后，人员业绩按比例联动
+  await sql`UPDATE project_financials SET revenue = 400000 WHERE year = 2026 AND project_id = (SELECT id FROM projects WHERE project_code = 'P-1')`;
+  d = await workbench(sql, admin, 2026);
+  assert.equal(d.kpis.paid, 320000);
+  assert.equal(d.kpis.receivable, 0);
+  assert.equal(d.kpis.pending, 180000);
+  assert.equal(d.performance.find((p) => p.name === '张三').actualM, 20);
+
+  const consultant = await workbench(sql, { role: 'consultant', full_name: '张三' }, 2026);
+  assert.equal(consultant.kpis, undefined, '顾问看不到经营金额');
+  assert.equal(consultant.performance, undefined, '顾问看不到人员业绩');
+  assert.equal(consultant.ledger[0].amount, undefined, '台账不含金额');
+  assert.deepEqual(consultant.manDays.rows.map((r) => r.person_name), ['张三'], '人天只看自己');
+  const finance = await workbench(sql, { role: 'finance' }, 2026);
+  assert.ok(finance.kpis && !finance.performance);
+});
