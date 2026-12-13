@@ -31,3 +31,12 @@ certbot --nginx -d data.fdtennis.cn --non-interactive --agree-tos --redirect -m 
 升级：`bash deploy/qiaoyun/install.sh`（拉最新 main → 依赖 → 迁移 → `pm2 reload qiaoyun`）。
 
 关键环境变量（`/opt/qiaoyun/.env`，600 权限，口令在服务器生成，不进仓库）：`AIVESTOR_SRC_DIR=/opt/qiaoyun-src`、`AIVESTOR_APP_DIR=/opt/qiaoyun`、`AIVESTOR_PM2_NAME=qiaoyun`。这三项必须设置，否则系统管理员发布链路会默认指向投资云的目录和进程。
+
+## Agent 引擎（基模 + Harness）移植
+
+`bash /opt/qiaoyun/deploy/qiaoyun/port-ai.sh`：只读投资云的数据库与 DSH 配置，把基模与 Harness 连接复制到乔天平台。
+
+- 密钥用投资云的 `OA_TOOL_SECRET` 解密、用乔天自己的 `OA_TOOL_SECRET`（首次运行时随机生成，写入 `/opt/qiaoyun/.env`）重新加密，不出现在仓库和日志里。
+- Harness 用独立的 DSH_HOME（`/opt/dsh-home-qiaoyun`，从投资云复制后改写路径与端口）、独立工作区 `/opt/qiaoyun`、独立令牌文件 `AIVESTOR_TOKEN_FILE=/opt/qiaoyun/data/dsh-token`，两套系统并发调用互不覆盖身份。
+- 技能文件 `.dsh/skills/aivestor-oa/SKILL.md` 已改为乔天平台口径，CLI 新增 `qy:workbench / qy:projects / qy:contracts / qy:metrics`。
+- 脚本末尾用 `scripts/qy-ai-smoke.mjs` 真实调用一次并打印结果。

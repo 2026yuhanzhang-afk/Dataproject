@@ -7135,7 +7135,7 @@ function dshApiKeyPatch(row) {
 const DSH_HARNESS_NAME = 'DeepSeek Harness';
 const DSH_LOG_OUT = () => path.join(dataDir, 'dsh-web.out.log');
 const DSH_LOG_ERR = () => path.join(dataDir, 'dsh-web.err.log');
-const DSH_TOKEN_FILE = () => path.join(os.homedir(), '.dsh', 'aivestor-token');
+const DSH_TOKEN_FILE = () => String(process.env.AIVESTOR_TOKEN_FILE || '').trim() || path.join(os.homedir(), '.dsh', 'aivestor-token');
 
 function expandPath(value) {
   return String(value || '').replace(/%([^%]+)%/g, (_, name) => process.env[name] || process.env[name.toUpperCase()] || '').replace(/\//g, path.sep);

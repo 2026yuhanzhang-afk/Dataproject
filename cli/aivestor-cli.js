@@ -20,6 +20,14 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /* Harness 的 shell 环境会过滤部分变量，AIVESTOR_BASE_URL 可能被替换成旧默认值（3000），
    所以优先读项目根目录 .env 里的真实监听地址，其次才看环境变量 */
+function dotEnvValue(key) {
+  try {
+    const text = fs.readFileSync(path.join(HERE, '..', '.env'), 'utf8');
+    const m = text.match(new RegExp(`^\\s*${key}\\s*=\\s*(\\S+)\\s*$`, 'm'));
+    return m ? m[1].trim() : '';
+  } catch { return ''; }
+}
+
 function baseUrlFromDotEnv() {
   try {
     const text = fs.readFileSync(path.join(HERE, '..', '.env'), 'utf8');
@@ -32,7 +40,8 @@ function baseUrlFromDotEnv() {
 }
 
 const BASE = String(baseUrlFromDotEnv() || process.env.AIVESTOR_BASE_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
-const TOKEN_FILE = String(process.env.AIVESTOR_TOKEN_FILE || path.join(os.homedir(), '.dsh', 'aivestor-token'));
+/* 同机多套系统各用各的令牌文件：Harness 的 shell 会过滤环境变量，所以优先读项目 .env 里的 AIVESTOR_TOKEN_FILE */
+const TOKEN_FILE = String(dotEnvValue('AIVESTOR_TOKEN_FILE') || process.env.AIVESTOR_TOKEN_FILE || path.join(os.homedir(), '.dsh', 'aivestor-token'));
 let token = String(process.env.AIVESTOR_TOKEN || '').trim();
 if (!token) {
   try { token = fs.readFileSync(TOKEN_FILE, 'utf8').trim(); } catch {}
@@ -46,6 +55,10 @@ function help() {
     usage: 'node cli/aivestor-cli.js <command> [--limit N]',
     commands: {
       health: '检查服务与登录状态',
+      'qy:workbench': '综合运营工作台：业绩/成本/毛利/费用/净利、合同回款、按负责人、人效、超期项目（--year 2026）',
+      'qy:projects': '数据治理项目（--stage 合同前|进行中|已完成|已终结，--q 关键词）',
+      'qy:contracts': '合同台账（--year 2026，--q 关键词）',
+      'qy:metrics': '经营看板指标与口径',
       whoami: '当前操作人',
       projects: '项目列表',
       'projects:create': '创建公司档案与投资项目（需 --confirm 1）',
@@ -453,6 +466,38 @@ async function main() {
     const all = String(arg('--all', '0')) === '1' ? '1' : '';
     const data = await request('/api/travel/match-invoices', { method: 'POST', body: JSON.stringify({ all }) });
     return print({ ok: true, ...data.data });
+  }
+  /* ---------- 乔天数据治理平台：经营与交付（只读） ---------- */
+  if (command === 'qy:workbench') {
+    const year = arg('--year');
+    const d = (await request('/api/qy/workbench' + (year ? `?year=${encodeURIComponent(year)}` : ''))).data || {};
+    const top = (rows) => (rows || []).slice().sort((a, b) => (b.revenue || 0) - (a.revenue || 0)).slice(0, limit);
+    return print({ ok: true, year: d.year, years: d.years, unit: '元', header: d.header, kpis: d.kpis || '当前账号无权查看经营金额',
+      byOwner: top(d.byOwner), byStage: d.byStage, efficiency: d.efficiency,
+      ledger_count: (d.ledger || []).length,
+      overdue: (d.ledger || []).filter((r) => r.overdue_status === '已超期' || r.overdue_status === '有超期风险').slice(0, limit)
+        .map((r) => ({ name: r.name, stage: r.stage, pm: r.pm_name, overdue: r.overdue_status, reason: r.overdue_reason, note: r.note })) });
+  }
+  if (command === 'qy:projects') {
+    const stage = arg('--stage');
+    const q = arg('--q');
+    const rows = ((await request('/api/qy/projects')).data || [])
+      .filter((r) => (!stage || r.stage === stage) && (!q || [r.name, r.company_name, r.pm, r.members, r.region].some((v) => String(v || '').includes(q))));
+    return print({ ok: true, count: rows.length, items: rows.slice(0, limit).map((r) => ({
+      name: r.name, customer: r.company_name, stage: r.stage, pm: r.pm, members: r.members, region: r.region,
+      plan_man_days: r.plan_man_days, actual_man_days: r.actual_man_days, progress: r.progress, planned_end: r.planned_end,
+      overdue: r.overdue_status, overdue_reason: r.overdue_reason })) });
+  }
+  if (command === 'qy:contracts') {
+    const year = arg('--year');
+    const q = arg('--q');
+    const rows = ((await request('/api/qy/contracts' + (year ? `?year=${encodeURIComponent(year)}` : ''))).data || [])
+      .filter((r) => !q || [r.contract_no, r.company_name, r.project_name, r.contract_owner, r.pm_name].some((v) => String(v || '').includes(q)));
+    return print({ ok: true, unit: '元', count: rows.length, items: rows.slice(0, limit) });
+  }
+  if (command === 'qy:metrics') {
+    const data = (await request('/api/qy/dashboard')).data || [];
+    return print({ ok: true, items: data.map((m) => ({ code: m.code, title: m.title, value: m.value, unit: m.unit, definition: m.definition })) });
   }
   if (command === 'projects') {
     const data = await request('/api/projects');
