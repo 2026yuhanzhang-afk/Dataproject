@@ -42,7 +42,18 @@
     </div>`;
     const q = ROOT.querySelector('#kblQ');
     let t = null;
-    q.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { S.q = q.value.trim(); render().then(() => { const n = ROOT.querySelector('#kblQ'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }); }, 300); });
+    // 中文输入法组合输入期间（拼音未上屏）不搜索，上屏后再搜，避免把拼音字母打进去
+    const run = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (q.dataset.composing === '1') return;
+        S.q = q.value.trim();
+        render().then(() => { const n = ROOT.querySelector('#kblQ'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
+      }, 350);
+    };
+    q.addEventListener('compositionstart', () => { q.dataset.composing = '1'; clearTimeout(t); });
+    q.addEventListener('compositionend', () => { q.dataset.composing = ''; run(); });
+    q.addEventListener('input', (e) => { if (e.isComposing || q.dataset.composing === '1') return; run(); });
     ROOT.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); S.q = ''; S.folderId = el.dataset.go || null; render(); }));
     const mask = ROOT.querySelector('#kblViewer');
     mask.addEventListener('click', (e) => { if (e.target === mask) closeViewer(); });

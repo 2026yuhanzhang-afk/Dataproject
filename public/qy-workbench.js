@@ -199,13 +199,18 @@
       on('.qy-wb-refresh', 'click', () => refresh());
       on('.qy-wb-stage', 'change', (e) => { S.stage = e.target.value; render(); });
       const search = root.querySelector('.qy-wb-search');
-      search?.addEventListener('input', (e) => {
-        S.q = e.target.value;
-        const pos = e.target.selectionStart;
+      // 中文输入法组合输入期间不重绘（重绘会打断拼音输入），上屏后再筛选
+      let composing = false;
+      const apply = (el) => {
+        S.q = el.value;
+        const pos = el.selectionStart;
         render();
         const s2 = root.querySelector('.qy-wb-search');
-        s2.focus(); s2.setSelectionRange(pos, pos);
-      });
+        if (s2) { s2.focus(); s2.setSelectionRange(pos, pos); }
+      };
+      search?.addEventListener('compositionstart', () => { composing = true; });
+      search?.addEventListener('compositionend', (e) => { composing = false; apply(e.target); });
+      search?.addEventListener('input', (e) => { if (e.isComposing || composing) return; apply(e.target); });
     };
     const refresh = async () => {
       try {

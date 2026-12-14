@@ -495,6 +495,15 @@ const DetailModalKit = (() => {
 })();
 window.DetailModalKit = DetailModalKit;
 
+/* 中文输入法：拼音组合输入期间按回车是“确认上屏”，不能当成发送/搜索。
+   在捕获阶段拦下组合期间的回车，页面里所有 Enter 发送/搜索的处理器都不会误触发。 */
+if (!window.__qyImeGuard) {
+  window.__qyImeGuard = true;
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.isComposing || e.keyCode === 229)) e.stopImmediatePropagation();
+  }, true);
+}
+
 async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch('/api' + path, {
     method,

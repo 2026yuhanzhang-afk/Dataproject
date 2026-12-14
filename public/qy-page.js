@@ -74,7 +74,10 @@
   function bindRefSearch(scope) {
     scope.querySelectorAll('.qy-ref-search').forEach((inp) => {
       let t = null;
-      inp.addEventListener('input', () => {
+      inp.addEventListener('compositionstart', () => { inp.dataset.composing = '1'; clearTimeout(t); });
+      inp.addEventListener('compositionend', () => { inp.dataset.composing = ''; inp.dispatchEvent(new Event('input')); });
+      inp.addEventListener('input', (e) => {
+        if (e.isComposing || inp.dataset.composing === '1') return;
         clearTimeout(t);
         t = setTimeout(async () => {
           const sel = scope.querySelector(`select[data-key="${inp.dataset.for}"]`);
@@ -391,10 +394,11 @@
     side.querySelectorAll('.qy-side-block').forEach((blk) => {
       const kind = blk.dataset.kind;
       let t = null;
-      blk.querySelector('.qy-side-q').addEventListener('input', (e) => {
-        clearTimeout(t);
-        t = setTimeout(() => { st.side[kind] = e.target.value; refreshSide(kind); }, 250);
-      });
+      const sq = blk.querySelector('.qy-side-q');
+      const go = () => { clearTimeout(t); t = setTimeout(() => { if (sq.dataset.composing === '1') return; st.side[kind] = sq.value; refreshSide(kind); }, 250); };
+      sq.addEventListener('compositionstart', () => { sq.dataset.composing = '1'; clearTimeout(t); });
+      sq.addEventListener('compositionend', () => { sq.dataset.composing = ''; go(); });
+      sq.addEventListener('input', (e) => { if (e.isComposing || sq.dataset.composing === '1') return; go(); });
       blk.querySelector('.qy-side-refresh').addEventListener('click', () => refreshSide(kind));
     });
 
