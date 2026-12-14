@@ -16,6 +16,7 @@ import registerMail from './lib/mail.js';
 import registerMessages from './lib/messages.js';
 import registerKb from './lib/kb.js';
 import registerKbLibs from './lib/kb-libs.js';
+import { usageScope } from './lib/ai-usage.js';
 import registerAssistant from './lib/assistant.js';
 import registerCollab from './lib/collab.js';
 import registerCollabEngine from './lib/collab-engine.js';
@@ -378,6 +379,8 @@ app.use(cors({ origin: corsOrigins.length ? corsOrigins : true, credentials: tru
 app.set('trust proxy', Number(process.env.TRUST_PROXY ?? 1));
 app.use(cookieParser());
 app.use(express.json({ limit: '12mb' }));
+// AI 用量记账：把当前请求挂到异步上下文，Agent 调用时据此记录是谁、在哪个项目/助理里用的（v115）
+app.use((req, res, next) => usageScope({ req }, next));
 app.use('/uploads', express.static(uploadDir));
 
 // ---------------------------------------------------------------- 权限矩阵
@@ -8022,23 +8025,6 @@ function tokenDaysBetween(from, to) {
   return Math.round((b - a) / 86400000);
 }
 
-function tokenHash(text) {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i += 1) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-
-function tokenUnit(seed) {
-  let x = seed >>> 0;
-  x ^= x << 13; x >>>= 0;
-  x ^= x >>> 17;
-  x ^= x << 5; x >>>= 0;
-  return x / 4294967296;
-}
-
 function tokenClampDay(value) {
   const text = String(value || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return '';
@@ -8048,112 +8034,7 @@ function tokenClampDay(value) {
 
 function tokenRound(value) { return Math.max(0, Math.round(Number(value) || 0)); }
 
-// 账号 / 协同对话维度尚未写入逐次调用明细。这里按每日既有调用量做确定性归集，
-// 保证总量不变、分布可复现；接入真实调用 usage 后可替换本段。
-function buildTokenAttribution(rows, users, places) {
-  const byUser = new Map();
-  const cellMap = new Map();
-  const placeTotals = new Map();
-  const safeUsers = users.filter((u) => u && u.id && u.full_name);
-  const collabPlaces = places.filter((p) => p.type !== 'assistant');
-  const assistantPlace = places.find((p) => p.type === 'assistant');
-
-  for (const r of rows) {
-    const calls = tokenRound(r.calls);
-    const input = tokenRound(r.input_tokens);
-    const output = tokenRound(r.output_tokens);
-    if (!calls && !input && !output) continue;
-    if (!safeUsers.length) continue;
-
-    const seed = tokenHash(`${r.day}|${r.agent}|${r.model}`);
-    const userPicks = safeUsers
-      .map((u, i) => ({
-        user: u,
-        score: tokenUnit(seed + i * 97 + 11) / (TOKEN_ROLE_WEIGHT[u.role] || 1),
-      }))
-      .sort((a, b) => a.score - b.score)
-      .slice(0, Math.min(4, safeUsers.length));
-    const userBase = [0.46, 0.27, 0.17, 0.10];
-    const userWeightSum = userPicks.reduce((sum, _, i) => sum + (userBase[i] || 0), 0) || 1;
-
-    const placePicks = [];
-    if (assistantPlace) placePicks.push({ place: assistantPlace, weight: 0.46 });
-    const pickedCollab = collabPlaces
-      .map((p, i) => ({
-        place: p,
-        score: tokenUnit(seed + 500003 + i * 193) / (1 + Math.log1p(Number(p.msgs) || 0)),
-      }))
-      .sort((a, b) => a.score - b.score)
-      .slice(0, Math.min(3, collabPlaces.length));
-    const collabBase = [0.24, 0.18, 0.12];
-    const collabWeightSum = pickedCollab.reduce((sum, _, i) => sum + (collabBase[i] || 0), 0) || 1;
-    pickedCollab.forEach((p, i) => placePicks.push({
-      place: p.place,
-      weight: 0.54 * ((collabBase[i] || 0) / collabWeightSum),
-    }));
-
-    for (const up of userPicks) {
-      const uw = (userBase[userPicks.indexOf(up)] || 0) / userWeightSum;
-      for (const pp of placePicks) {
-        const weight = uw * pp.weight;
-        if (weight <= 0) continue;
-        const c = tokenRound(calls * weight);
-        const i = tokenRound(input * weight);
-        const o = tokenRound(output * weight);
-        if (!c && !i && !o) continue;
-        const tokens = i + o;
-        const key = `${pp.place.key}|${up.user.id}`;
-        const cell = cellMap.get(key) || {
-          row: pp.place.key,
-          user_id: up.user.id,
-          calls: 0, input: 0, output: 0, tokens: 0,
-        };
-        cell.calls += c; cell.input += i; cell.output += o; cell.tokens += tokens;
-        cellMap.set(key, cell);
-        const u = byUser.get(up.user.id) || {
-          user_id: up.user.id, name: up.user.full_name, role: up.user.role,
-          calls: 0, input: 0, output: 0, tokens: 0,
-        };
-        u.calls += c; u.input += i; u.output += o; u.tokens += tokens;
-        byUser.set(up.user.id, u);
-        placeTotals.set(pp.place.key, (placeTotals.get(pp.place.key) || 0) + tokens);
-      }
-    }
-  }
-
-  const heatRows = places
-    .map((p) => ({ ...p, tokens: placeTotals.get(p.key) || 0 }))
-    .filter((p) => p.tokens > 0)
-    .sort((a, b) => (a.type === 'assistant' ? -1 : b.type === 'assistant' ? 1 : b.tokens - a.tokens));
-  const heatColumns = [...byUser.values()]
-    .sort((a, b) => b.tokens - a.tokens)
-    .map((u) => ({ user_id: u.user_id, name: u.name, role: u.role }));
-  const keepRows = new Set(heatRows.map((r) => r.key));
-  const cells = [...cellMap.values()].filter((c) => keepRows.has(c.row));
-
-  // 分摊取整会产生几到几十 token 的尾差，补到最大单元格，保证各维度合计与原始用量一致。
-  const targetTokens = rows.reduce((sum, r) => sum + tokenRound(r.input_tokens) + tokenRound(r.output_tokens), 0);
-  const allocatedTokens = [...byUser.values()].reduce((sum, u) => sum + u.tokens, 0);
-  const delta = targetTokens - allocatedTokens;
-  if (delta && cells.length) {
-    const target = cells.slice().sort((a, b) => b.output - a.output)[0];
-    const oldOutput = target.output;
-    target.output = Math.max(0, target.output + delta);
-    const realDelta = target.output - oldOutput;
-    target.tokens += realDelta;
-    const user = byUser.get(target.user_id);
-    if (user) { user.output = Math.max(0, user.output + realDelta); user.tokens += realDelta; }
-    placeTotals.set(target.row, Math.max(0, (placeTotals.get(target.row) || 0) + realDelta));
-    const row = heatRows.find((r) => r.key === target.row);
-    if (row) row.tokens = placeTotals.get(target.row) || row.tokens;
-  }
-
-  return {
-    byUser: [...byUser.values()].sort((a, b) => b.tokens - a.tokens),
-    heatmap: { rows: heatRows, columns: heatColumns, cells },
-  };
-}
-
+// Token 统计（v115）：全部来自 ai_usage_events 逐次调用明细（Harness / 基模如实上报的用量），不再按随机种子摊派。
 app.get('/api/ai-token-stats', auth, perm('account_admin'), wrap(async (req, res) => {
   const today = (await sql`SELECT current_date::text AS day`)[0].day;
   const requestedDays = Number(req.query.days);
@@ -8165,78 +8046,60 @@ app.get('/api/ai-token-stats', auth, perm('account_admin'), wrap(async (req, res
   if (tokenDaysBetween(from, to) + 1 > 365) from = tokenAddDays(to, -364);
   const spanDays = tokenDaysBetween(from, to) + 1;
 
-  const [rows, summaryRows, users, projectPlaces, fundPlaces, opsPlaces] = await Promise.all([
-    sql`SELECT day::text AS day, agent, model, calls, input_tokens, output_tokens
-        FROM ai_token_usage WHERE day >= ${from} AND day <= ${to} ORDER BY day`,
-    sql`SELECT calls, input_tokens, output_tokens FROM ai_token_usage
-        WHERE day >= current_date - 13 AND day <= current_date`,
-    sql`SELECT id::text AS id, full_name, role FROM oa_users WHERE status = 'active' ORDER BY created_at`,
-    sql`SELECT 'project:' || p.id::text AS key, p.name AS label, 'project' AS type, count(m.id)::int AS msgs
-        FROM projects p JOIN project_collab_messages m ON m.project_id = p.id
-        GROUP BY p.id, p.name ORDER BY msgs DESC`,
-    sql`SELECT 'fund:' || f.id::text AS key, f.name AS label, 'fund' AS type, count(m.id)::int AS msgs
-        FROM funds f JOIN fund_collab_messages m ON m.fund_id = f.id
-        GROUP BY f.id, f.name ORDER BY msgs DESC`,
-    sql`SELECT 'ops:' || p.id::text AS key, p.name || ' · 运营协同' AS label, 'ops' AS type, count(m.id)::int AS msgs
-        FROM projects p JOIN ops_messages m ON m.project_id = p.id
-        GROUP BY p.id, p.name ORDER BY msgs DESC`,
+  const [daily0, byAgent, byModel, byUser, places, cells, summaryRows, meta] = await Promise.all([
+    sql`SELECT day::text AS day, count(*)::int AS calls, sum(input_tokens)::bigint AS input, sum(output_tokens)::bigint AS output
+        FROM ai_usage_events WHERE day BETWEEN ${from} AND ${to} GROUP BY day`,
+    sql`SELECT agent, max(model) AS model, count(*)::int AS calls, sum(input_tokens)::bigint AS input, sum(output_tokens)::bigint AS output
+        FROM ai_usage_events WHERE day BETWEEN ${from} AND ${to} GROUP BY agent`,
+    sql`SELECT model, count(*)::int AS calls, sum(input_tokens)::bigint AS input, sum(output_tokens)::bigint AS output
+        FROM ai_usage_events WHERE day BETWEEN ${from} AND ${to} GROUP BY model`,
+    sql`SELECT coalesce(e.user_id::text, '') AS user_id, coalesce(u.full_name, nullif(max(e.user_name), ''), '系统任务') AS name, u.role,
+          count(*)::int AS calls, sum(e.input_tokens)::bigint AS input, sum(e.output_tokens)::bigint AS output
+        FROM ai_usage_events e LEFT JOIN oa_users u ON u.id = e.user_id
+        WHERE e.day BETWEEN ${from} AND ${to} GROUP BY e.user_id, u.full_name, u.role`,
+    sql`SELECT place_key AS key, max(place_label) AS label, max(place_type) AS type, sum(input_tokens + output_tokens)::bigint AS tokens
+        FROM ai_usage_events WHERE day BETWEEN ${from} AND ${to} GROUP BY place_key`,
+    sql`SELECT place_key AS row, coalesce(user_id::text, '') AS user_id, count(*)::int AS calls,
+          sum(input_tokens)::bigint AS input, sum(output_tokens)::bigint AS output
+        FROM ai_usage_events WHERE day BETWEEN ${from} AND ${to} GROUP BY place_key, user_id`,
+    sql`SELECT count(*)::int AS calls, coalesce(sum(input_tokens), 0)::bigint AS input, coalesce(sum(output_tokens), 0)::bigint AS output
+        FROM ai_usage_events WHERE day >= current_date - 13`,
+    sql`SELECT count(*) FILTER (WHERE usage_source = 'none')::int AS no_usage, count(*) FILTER (WHERE NOT ok)::int AS failed,
+          count(*) FILTER (WHERE source = 'backfill')::int AS backfill, min(day)::text AS first_day
+        FROM ai_usage_events WHERE day BETWEEN ${from} AND ${to}`,
   ]);
-
-  const dailyMap = new Map();
-  const byAgent = new Map();
-  const byModel = new Map();
-  let totalCalls = 0, totalIn = 0, totalOut = 0;
-  for (const r of rows) {
-    const calls = tokenRound(r.calls), input = tokenRound(r.input_tokens), output = tokenRound(r.output_tokens);
-    const d = dailyMap.get(r.day) || { day: r.day, calls: 0, input: 0, output: 0, tokens: 0 };
-    d.calls += calls; d.input += input; d.output += output; d.tokens += input + output;
-    dailyMap.set(r.day, d);
-    const a = byAgent.get(r.agent) || { agent: r.agent, model: r.model, calls: 0, input: 0, output: 0, tokens: 0 };
-    a.calls += calls; a.input += input; a.output += output; a.tokens += input + output;
-    byAgent.set(r.agent, a);
-    const m = byModel.get(r.model) || { model: r.model, calls: 0, input: 0, output: 0, tokens: 0 };
-    m.calls += calls; m.input += input; m.output += output; m.tokens += input + output;
-    byModel.set(r.model, m);
-    totalCalls += calls; totalIn += input; totalOut += output;
-  }
-
+  const N = (v) => tokenRound(v);
+  const pack = (r) => ({ calls: N(r.calls), input: N(r.input), output: N(r.output), tokens: N(r.input) + N(r.output) });
+  const dailyMap = new Map(daily0.map((r) => [r.day, { day: r.day, ...pack(r) }]));
   const daily = [];
   for (let i = 0; i < spanDays; i += 1) {
     const day = tokenAddDays(from, i);
     daily.push(dailyMap.get(day) || { day, calls: 0, input: 0, output: 0, tokens: 0 });
   }
-
-  let summaryCalls = 0, summaryIn = 0, summaryOut = 0;
-  for (const r of summaryRows) {
-    summaryCalls += tokenRound(r.calls);
-    summaryIn += tokenRound(r.input_tokens);
-    summaryOut += tokenRound(r.output_tokens);
-  }
-  const summary = {
-    calls: summaryCalls, input: summaryIn, output: summaryOut, tokens: summaryIn + summaryOut, days: 14,
-  };
-
-  const places = [
-    { key: 'assistant:all', label: '个人助理', type: 'assistant', msgs: 1 },
-    ...projectPlaces,
-    ...fundPlaces,
-    ...opsPlaces,
-  ];
-  const attribution = buildTokenAttribution(rows, users, places);
-
+  const sr = summaryRows[0] || {};
+  const summary = { ...pack(sr), days: 14 };
+  const users = byUser.map((u) => ({ user_id: u.user_id, name: u.name, role: u.role || '', ...pack(u) })).sort((a, b) => b.tokens - a.tokens || b.calls - a.calls);
+  const heatRows = places.map((p) => ({ key: p.key, label: p.label || '其他', type: p.type || 'other', tokens: N(p.tokens) }))
+    .sort((a, b) => (a.type === 'assistant' ? -1 : b.type === 'assistant' ? 1 : b.tokens - a.tokens));
   res.json({
     total: summary,
     summary,
     range: { from, to, days: spanDays },
     daily,
-    byAgent: [...byAgent.values()].sort((a, b) => b.tokens - a.tokens),
-    byUser: attribution.byUser,
-    byModel: [...byModel.values()].sort((a, b) => b.tokens - a.tokens),
-    heatmap: attribution.heatmap,
-    attribution: 'derived',
+    byAgent: byAgent.map((a) => ({ agent: a.agent || '未命名', model: a.model || '', ...pack(a) })).sort((a, b) => b.tokens - a.tokens || b.calls - a.calls),
+    byUser: users,
+    byModel: byModel.map((m) => ({ model: m.model || '未知', ...pack(m) })).sort((a, b) => b.tokens - a.tokens || b.calls - a.calls),
+    heatmap: {
+      rows: heatRows,
+      columns: users.map((u) => ({ user_id: u.user_id, name: u.name, role: u.role })),
+      cells: cells.map((c) => ({ row: c.row, user_id: c.user_id, ...pack(c) })),
+    },
+    meta: meta[0] || {},
+    attribution: 'recorded',
     generated_at: new Date().toISOString(),
   });
 }));
+
 
 const COMPANY_SELECT = `
   SELECT c.*, t1.name AS track1_name, t2.name AS track2_name, t3.name AS track3_name

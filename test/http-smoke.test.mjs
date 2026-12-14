@@ -174,3 +174,26 @@ test('聊天附件：随消息发送并保存在消息上，可存入项目文�
   assert.equal((await api('POST', `/api/collab/messages/${msg.id}/attachments/save`, adminToken, { file_url: `/uploads/${name}` })).status, 409);
   fsm.unlinkSync(path.join(root, 'uploads', name));
 });
+
+test('Token 统计：只汇总逐次调用明细（按 Agent、账号、场景），不再摊派', async () => {
+  const [admin] = await sql`SELECT id FROM oa_users WHERE username = 'admin'`;
+  const empty = await api('GET', '/api/ai-token-stats?days=30', adminToken);
+  assert.equal(empty.status, 200);
+  assert.equal(empty.json.summary.calls, 0);
+  assert.equal(empty.json.byUser.length, 0, '没有明细时不应出现按账号的数字');
+  await sql`INSERT INTO ai_usage_events (user_id, user_name, agent, engine, model, place_type, place_key, place_label, input_tokens, output_tokens, usage_source)
+    VALUES (${admin.id}, '管理员', '经营助理', 'harness', 'deepseek-flash', 'project', ${`project:${ids.projectId}`}, '华东能源数据治理一期', 1000, 200, 'provider'),
+           (${admin.id}, '管理员', '个人助理', 'model', 'deepseek-chat', 'assistant', 'assistant', '个人助理', 300, 50, 'provider'),
+           (NULL, '', '对话登记 · 字段抽取', 'model', 'deepseek-chat', 'guide', 'guide', '对话登记', 0, 0, 'none')`;
+  const r = await api('GET', '/api/ai-token-stats?days=30', adminToken);
+  assert.equal(r.json.summary.calls, 3);
+  assert.equal(r.json.summary.input, 1300);
+  assert.equal(r.json.summary.output, 250);
+  assert.equal(r.json.byAgent[0].agent, '经营助理');
+  assert.equal(r.json.byUser.find((u) => u.user_id === admin.id).tokens, 1550);
+  assert.equal(r.json.heatmap.rows[0].type, 'assistant');
+  assert.equal(r.json.meta.no_usage, 1);
+  assert.equal(r.json.daily.reduce((s, d) => s + d.calls, 0), 3);
+  const fin = await api('GET', '/api/ai-token-stats', financeToken);
+  assert.equal(fin.status, 403);
+});

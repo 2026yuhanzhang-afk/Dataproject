@@ -19306,6 +19306,12 @@ async function pageAiTokens(root) {
       renderRank(agentRankEl, d.byAgent || [], 'agent');
       renderRank(userRankEl, d.byUser || [], 'user');
       renderHeat(d.heatmap || { rows: [], columns: [], cells: [] }, d.attribution);
+      const m = d.meta || {};
+      const notes = ['数据来自每次调用的真实用量（Harness 会话日志 / 基模接口返回）'];
+      if (m.no_usage) notes.push(`${m.no_usage} 次调用没拿到用量，只计次数`);
+      if (m.failed) notes.push(`${m.failed} 次调用失败`);
+      if (m.backfill) notes.push(`${m.backfill} 次为 Harness 历史会话补导`);
+      footEl.insertAdjacentHTML('beforeend', `<div class="tok-foot-note" style="margin-top:6px;color:#8a93a2;font-size:12px">${esc(notes.join('；'))}</div>`);
     } catch (e) {
       if (seq === requestSeq) footEl.innerHTML = `<span class="tok-foot-warn">账号与协同对话数据加载失败：${esc(e.message)}</span>`;
     } finally {
@@ -19451,7 +19457,7 @@ async function pageAiTokens(root) {
     const map = new Map();
     (heat.cells || []).forEach((c) => map.set(`${c.row}|${c.user_id}`, c));
     const max = Math.max(...visibleCells.map((c) => Number(c.tokens) || 0), 1);
-    const typeLabel = { assistant: '助理', project: '项目', fund: '基金', ops: '运营' };
+    const typeLabel = { assistant: '助理', project: '项目', fund: '基金', ops: '运营', guide: '登记', knowledge: '知识', sysadmin: '系统', other: '其他', system: '后台' };
     heatEl.innerHTML = `<table class="tok-heat-table">
       <thead><tr><th class="tok-heat-corner">对话 / 账号</th>${cols.map((c) => `<th data-user-id="${esc(String(c.user_id))}" tabindex="0" aria-label="${esc(c.name)}" title="点击高亮该账号"><span>${esc(c.name)}</span></th>`).join('')}</tr></thead>
       <tbody>${rows.map((r) => {

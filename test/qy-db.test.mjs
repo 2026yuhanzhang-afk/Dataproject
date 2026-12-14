@@ -23,9 +23,9 @@ before(async () => {
 });
 after(async () => { await sql?.end(); });
 
-test('基线 122 张表 + 新增 20 张 = 142（v112 project_folders，v113 只加列，v114 kb_folders）（含 schema_migrations）', async () => {
+test('基线 122 张表 + 新增 21 张 = 143（v112 project_folders，v113 只加列，v114 kb_folders，v115 ai_usage_events）（含 schema_migrations）', async () => {
   const [{ n }] = await sql`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`;
-  assert.equal(n, 142);
+  assert.equal(n, 143);
 });
 
 test('迁移幂等，篡改已执行迁移被识别', async () => {
